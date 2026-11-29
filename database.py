@@ -195,14 +195,16 @@ class Database:
             return list(self._user(user_id)["inventory"].items())
 
     def get_earn_bonus_items(self, user_id: int) -> list[dict]:
-        """Return each owned item that boosts earnings, once per item type."""
+        """Return owned items that boost earnings, with effective stack count."""
         with self._lock:
             user = self._user(user_id)
-            return [
-                SHOP_ITEMS[item_id]
-                for item_id, count in user["inventory"].items()
-                if count > 0 and SHOP_ITEMS.get(item_id, {}).get("earn_bonus")
-            ]
+            result = []
+            for item_id, count in user["inventory"].items():
+                item = SHOP_ITEMS.get(item_id)
+                if count > 0 and item and item.get("earn_bonus"):
+                    effective_count = 1 if item.get("unique") else count
+                    result.append({**item, "count": effective_count})
+            return result
 
     def reset_user(self, user_id: int) -> None:
         """Wipe someone's dollars, items and cooldowns, back to a fresh account."""

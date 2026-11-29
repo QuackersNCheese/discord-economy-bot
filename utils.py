@@ -41,16 +41,25 @@ def parse_amount(text: str, available: int) -> int | None:
 
 
 def apply_earn_bonus(db, user_id: int, amount: int) -> tuple[int, str]:
-    """Apply owned item bonuses to a command reward."""
+    """Apply owned item bonuses (scaled by stack count) to a command reward."""
     items = db.get_earn_bonus_items(user_id)
     if not items or amount <= 0:
         return amount, ""
-    total = sum(item["earn_bonus"] for item in items)
+
+    total = sum(item["earn_bonus"] * item["count"] for item in items)
     boosted = round(amount * (1 + total))
-    parts = ", ".join(
-        f"{item['emoji']} +{round(item['earn_bonus'] * 100)}%" for item in items
+
+    parts = []
+    for item in items:
+        count = item["count"]
+        item_bonus = round(item["earn_bonus"] * count * 100)
+        label = f"{item['emoji']} x{count}" if count > 1 else item["emoji"]
+        parts.append(f"{label} +{item_bonus}%")
+
+    return (
+        boosted,
+        f"\n✨ Earnings bonus: {', '.join(parts)} (+{round(total * 100)}%)",
     )
-    return boosted, f"\n✨ Earnings bonus: {parts} (+{round(total * 100)}%)"
 
 
 async def check_cooldown(
