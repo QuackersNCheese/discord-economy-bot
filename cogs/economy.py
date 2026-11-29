@@ -180,16 +180,18 @@ class Economy(commands.Cog):
         await interaction.response.defer(thinking=True)
         leaderboard = await asyncio.to_thread(self.db.leaderboard)
         embed = discord.Embed(title="💰 Leaderboard", color=discord.Color.gold())
-        for i, (user_id, net_worth) in enumerate(leaderboard):
+        for i, (user_id, net_worth, trophies) in enumerate(leaderboard):
             user = self.bot.get_user(user_id) or await self.bot.fetch_user(
                 user_id
             )
+            trophy_text = f" | 🏆 x{trophies}" if trophies > 0 else ""
             embed.add_field(
                 name=f"{i+1}. {user.name}",
-                value=f"Net worth: ${net_worth}",
+                value=f"Net worth: ${net_worth}{trophy_text}",
                 inline=False,
             )
         await interaction.followup.send(embed=embed)
+        
 
     # /fish
     @app_commands.command(

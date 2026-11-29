@@ -118,12 +118,16 @@ class Database:
             self.save()
             return True
 
-    def leaderboard(self, limit: int = 10) -> list[tuple[int, int]]:
-        """Return [(user_id, net_worth), ...] richest first."""
+    def leaderboard(self, limit: int = 10) -> list[tuple[int, int, int]]:
+        """Return [(user_id, net_worth, trophies), ...] richest first."""
         with self._lock:
             users = self.data["users"]
             board = [
-                (int(user_id_str), record["wallet"] + record["bank"])
+                (
+                    int(user_id_str),
+                    record["wallet"] + record["bank"],
+                    record.get("inventory", {}).get("trophy", 0),
+                )
                 for user_id_str, record in users.items()
             ]
         board.sort(key=lambda x: x[1], reverse=True)
