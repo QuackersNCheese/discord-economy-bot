@@ -11,7 +11,10 @@ from utils import fmt
 
 
 SHOP_CHOICES = [
-    app_commands.Choice(name=f"{item['emoji']} {item['name']}", value=item_id)
+    app_commands.Choice(
+        name=f"{item['emoji']} {item['name']} — {config.CURRENCY} {item['price']:,}",
+        value=item_id,
+    )
     for item_id, item in config.SHOP_ITEMS.items()
 ]
 
