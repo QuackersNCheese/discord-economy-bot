@@ -10,11 +10,17 @@ import config
 from utils import fmt
 
 
+def _choice_label(item: dict) -> str:
+    prefix = f"{item['emoji']} {item['name']} ({config.CURRENCY} {item['price']:,}) — "
+    desc = item["description"]
+    max_desc = 100 - len(prefix)
+    if len(desc) > max_desc:
+        desc = f"{desc[: max_desc - 3]}..."
+    return f"{prefix}{desc}"
+
+
 SHOP_CHOICES = [
-    app_commands.Choice(
-        name=f"{item['emoji']} {item['name']} — {config.CURRENCY} {item['price']:,}",
-        value=item_id,
-    )
+    app_commands.Choice(name=_choice_label(item), value=item_id)
     for item_id, item in config.SHOP_ITEMS.items()
 ]
 
