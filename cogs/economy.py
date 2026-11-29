@@ -1,7 +1,7 @@
 """Core money commands."""
 
+import asyncio
 import random
-import time
 
 import discord
 from discord import app_commands
@@ -18,12 +18,17 @@ class Economy(commands.Cog):
 
     @app_commands.command(description="Check the bot is alive.")
     async def ping(self, interaction: discord.Interaction):
-        await interaction.response.send_message(f"🏓 Pong! {round(self.bot.latency * 1000)}ms")
+        await interaction.response.send_message(
+            f"🏓 Pong! {round(self.bot.latency * 1000)}ms"
+        )
 
     # /balance - your own wallet, bank, net worth
     @app_commands.command(description="Check your balance.")
     async def balance(self, interaction: discord.Interaction):
-        wallet, bank = self.db.get_balance(interaction.user.id)
+        await interaction.response.defer(ephemeral=True)
+        wallet, bank = await asyncio.to_thread(
+            self.db.get_balance, interaction.user.id
+        )
         total = wallet + bank
         if total > 1000:
             compliment = "💰 You're minted!"
@@ -31,7 +36,7 @@ class Economy(commands.Cog):
             compliment = "💸 You're skint mate!"
         else:
             compliment = "💵 Not bad, not bad."
-        await interaction.response.send_message(
+        await interaction.followup.send(
             f"You have ${wallet} in your wallet 👛 and ${bank} in your bank 🏦, for a total of ${total}. {compliment}",
             ephemeral=True,
         )
@@ -43,15 +48,23 @@ class Economy(commands.Cog):
             return
 
         await interaction.response.defer(thinking=True)
-        wallet, bank = self.db.get_balance(interaction.user.id)
-        interest_amount = round(bank * config.BANK_INTEREST_RATE)
-        daily_amount, bonus = apply_earn_bonus(
-            self.db, interaction.user.id, config.DAILY_AMOUNT
+        _, bank = await asyncio.to_thread(
+            self.db.get_balance, interaction.user.id
         )
-        self.db.add_wallet(interaction.user.id, daily_amount)
+        interest_amount = round(bank * config.BANK_INTEREST_RATE)
+        daily_amount, bonus = await asyncio.to_thread(
+            apply_earn_bonus, self.db, interaction.user.id, config.DAILY_AMOUNT
+        )
+        await asyncio.to_thread(
+            self.db.add_wallet, interaction.user.id, daily_amount
+        )
         if interest_amount > 0:
-            self.db.add_bank(interaction.user.id, interest_amount)
-        self.db.set_cooldown(interaction.user.id, "daily")
+            await asyncio.to_thread(
+                self.db.add_bank, interaction.user.id, interest_amount
+            )
+        await asyncio.to_thread(
+            self.db.set_cooldown, interaction.user.id, "daily"
+        )
         await interaction.followup.send(
             f"💰 You claimed your per diem ${daily_amount} and earned ${interest_amount} in interest!{bonus}"
         )
@@ -60,26 +73,37 @@ class Economy(commands.Cog):
     @app_commands.command(description="Work for money.")
     async def work(self, interaction: discord.Interaction):
         member = interaction.user
-        if await check_cooldown(self.db, interaction, "work", config.WORK_COOLDOWN):
+        if await check_cooldown(
+            self.db, interaction, "work", config.WORK_COOLDOWN
+        ):
             return
 
         await interaction.response.defer(thinking=True)
-        amount, bonus = apply_earn_bonus(
+        amount, bonus = await asyncio.to_thread(
+            apply_earn_bonus,
             self.db,
             member.id,
             random.randint(config.WORK_MIN, config.WORK_MAX),
         )
-        self.db.add_wallet(member.id, amount)
-        self.db.set_cooldown(member.id, "work")
+        await asyncio.to_thread(self.db.add_wallet, member.id, amount)
+        await asyncio.to_thread(self.db.set_cooldown, member.id, "work")
         await interaction.followup.send(
             f"💼 {member.mention} worked hard and earned ${amount}!{bonus}"
         )
 
     # /pay <member> <amount>
     @app_commands.command(description="Give you pal some cash")
-    async def pay(self, interaction: discord.Interaction, member: discord.Member, amount: int):
+    async def pay(
+        self,
+        interaction: discord.Interaction,
+        member: discord.Member,
+        amount: int,
+    ):
         await interaction.response.defer(thinking=True)
-        if not self.db.transfer(interaction.user.id, member.id, amount):
+        paid = await asyncio.to_thread(
+            self.db.transfer, interaction.user.id, member.id, amount
+        )
+        if not paid:
             await interaction.followup.send("❌ You can't afford that!")
         else:
             await interaction.followup.send(
@@ -90,10 +114,24 @@ class Economy(commands.Cog):
     @app_commands.command(description="Deposit money into your bank.")
     async def deposit(self, interaction: discord.Interaction, amount: str):
         await interaction.response.defer(ephemeral=True, thinking=True)
-        available = self.db.get_balance(interaction.user.id)[0]
-        parsed_amount = parse_amount(amount, available)
-        if not self.db.deposit(interaction.user.id, parsed_amount):
-            await interaction.followup.send("❌ You can't afford that!", ephemeral=True)
+        wallet, _ = await asyncio.to_thread(
+            self.db.get_balance, interaction.user.id
+        )
+        parsed_amount = parse_amount(amount, wallet)
+        if parsed_amount is None or parsed_amount <= 0:
+            await interaction.followup.send(
+                "❌ Please enter a valid positive amount (or `all` / `half`).",
+                ephemeral=True,
+            )
+            return
+
+        deposited = await asyncio.to_thread(
+            self.db.deposit, interaction.user.id, parsed_amount
+        )
+        if not deposited:
+            await interaction.followup.send(
+                "❌ You can't afford that!", ephemeral=True
+            )
         else:
             await interaction.followup.send(
                 f"🏦 Deposited ${parsed_amount} into your bank.", ephemeral=True
@@ -105,22 +143,33 @@ class Economy(commands.Cog):
         user_id = interaction.user.id
         cooldown_duration = 6  # 6 seconds
 
-        # 1. Check database/time cooldown first
-        if await check_cooldown(self.db, interaction, "withdraw", cooldown_duration):
+        if await check_cooldown(
+            self.db, interaction, "withdraw", cooldown_duration
+        ):
             return
 
         await interaction.response.defer(ephemeral=True, thinking=True)
 
-        # 2. Fetch balance and parse amount
-        available = self.db.get_balance(user_id)[1]
-        parsed_amount = parse_amount(amount, available)
+        _, bank = await asyncio.to_thread(self.db.get_balance, user_id)
+        parsed_amount = parse_amount(amount, bank)
+        if parsed_amount is None or parsed_amount <= 0:
+            await interaction.followup.send(
+                "❌ Please enter a valid positive amount (or `all` / `half`).",
+                ephemeral=True,
+            )
+            return
 
-        # 3. Perform the withdrawal once
-        if not self.db.withdraw(user_id, parsed_amount):
-            await interaction.followup.send("❌ You can't afford that!", ephemeral=True)
+        withdrawn = await asyncio.to_thread(
+            self.db.withdraw, user_id, parsed_amount
+        )
+        if not withdrawn:
+            await interaction.followup.send(
+                "❌ You can't afford that!", ephemeral=True
+            )
         else:
-            # 4. Set the cooldown timestamp
-            self.db.set_cooldown(user_id, "withdraw")
+            await asyncio.to_thread(
+                self.db.set_cooldown, user_id, "withdraw"
+            )
             await interaction.followup.send(
                 f"🏦 Withdrew ${parsed_amount} from your bank.", ephemeral=True
             )
@@ -129,10 +178,12 @@ class Economy(commands.Cog):
     @app_commands.command(description="See the top 10 richest members.")
     async def leaderboard(self, interaction: discord.Interaction):
         await interaction.response.defer(thinking=True)
-        leaderboard = self.db.leaderboard()
+        leaderboard = await asyncio.to_thread(self.db.leaderboard)
         embed = discord.Embed(title="💰 Leaderboard", color=discord.Color.gold())
         for i, (user_id, net_worth) in enumerate(leaderboard):
-            user = self.bot.get_user(user_id) or await self.bot.fetch_user(user_id)
+            user = self.bot.get_user(user_id) or await self.bot.fetch_user(
+                user_id
+            )
             embed.add_field(
                 name=f"{i+1}. {user.name}",
                 value=f"Net worth: ${net_worth}",
@@ -141,29 +192,49 @@ class Economy(commands.Cog):
         await interaction.followup.send(embed=embed)
 
     # /fish
-    @app_commands.command(description="Catch something to sell (needs a fishing rod).")
+    @app_commands.command(
+        description="Catch something to sell (needs a fishing rod)."
+    )
     async def fish(self, interaction: discord.Interaction):
         user = interaction.user
-        if await check_cooldown(self.db, interaction, "fish", config.FISH_COOLDOWN):
+        if await check_cooldown(
+            self.db, interaction, "fish", config.FISH_COOLDOWN
+        ):
             return
-        if self.db.get_item_count(user.id, "fishing_rod") < 1:
-            await interaction.response.send_message(
+
+        await interaction.response.defer(thinking=True)
+
+        rod_count = await asyncio.to_thread(
+            self.db.get_item_count, user.id, "fishing_rod"
+        )
+        if rod_count < 1:
+            await interaction.followup.send(
                 f"🎣 You need a **Fishing Rod**! Buy one from the shop for ${config.SHOP_ITEMS['fishing_rod']['price']}.",
                 ephemeral=True,
             )
             return
-        await interaction.response.defer(thinking=True)
-        self.db.set_cooldown(user.id, "fish")
-        name, value, _ = random.choices(config.FISH, weights=[f[2] for f in config.FISH])[0]
+
+        await asyncio.to_thread(self.db.set_cooldown, user.id, "fish")
+        name, value, _ = random.choices(
+            config.FISH, weights=[f[2] for f in config.FISH]
+        )[0]
         if value:
-            value, bonus = apply_earn_bonus(self.db, user.id, value)
-            self.db.add_wallet(user.id, value)
+            value, bonus = await asyncio.to_thread(
+                apply_earn_bonus, self.db, user.id, value
+            )
+            await asyncio.to_thread(self.db.add_wallet, user.id, value)
             message = f"🎣 {user.mention} reeled in a **{name}** and sold it for ${value}!{bonus}"
         else:
-            message = f"🎣 {user.mention} reeled in a **{name}**... it's worth nothing."
+            message = (
+                f"🎣 {user.mention} reeled in a **{name}**... it's worth nothing."
+            )
+
         if random.random() < config.ROD_BREAK_CHANCE:
-            self.db.remove_item(user.id, "fishing_rod")
+            await asyncio.to_thread(
+                self.db.remove_item, user.id, "fishing_rod"
+            )
             message += "\n💥 Your fishing rod snapped! Buy a new one in `/shop`."
+
         await interaction.followup.send(message)
 
 

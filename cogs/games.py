@@ -1,4 +1,5 @@
 """Mini-games that earn coins. No betting."""
+
 import asyncio
 import random
 
@@ -10,7 +11,9 @@ import config
 from utils import check_cooldown, fmt
 
 
-def _question_embed(question: str, timeout: float, reward: int, color: discord.Color):
+def _question_embed(
+    question: str, timeout: float, reward: int, color: discord.Color
+) -> discord.Embed:
     return discord.Embed(
         description=(
             f"🧠 **Trivia:** {question}\n"
@@ -58,7 +61,9 @@ class TriviaView(discord.ui.View):
         self.countdown_task: asyncio.Task | None = None
 
         for option in options:
-            self.add_item(TriviaButton(answer=option, is_correct=(option == correct)))
+            self.add_item(
+                TriviaButton(answer=option, is_correct=(option == correct))
+            )
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.author_id:
@@ -79,7 +84,9 @@ class TriviaView(discord.ui.View):
             return
         try:
             await self.message.edit(
-                embed=_question_embed(self.question, self.timeout, self.reward, color)
+                embed=_question_embed(
+                    self.question, self.timeout, self.reward, color
+                )
             )
         except discord.HTTPException:
             pass
@@ -88,8 +95,10 @@ class TriviaView(discord.ui.View):
         """Turn the embed bar yellow, then red, as time runs low."""
         yellow_at = self.timeout - config.TRIVIA_WARN_YELLOW
         red_at = self.timeout - config.TRIVIA_WARN_RED
+
         await asyncio.sleep(max(yellow_at, 0))
         await self._set_bar_color(discord.Color.gold())
+
         await asyncio.sleep(max(red_at - yellow_at, 0))
         await self._set_bar_color(discord.Color.red())
 
@@ -110,10 +119,16 @@ class TriviaView(discord.ui.View):
         self.answered = True
         self._cancel_countdown()
         self.stop()
+
+        # Acknowledge the button click immediately to beat Discord's 3-second limit
+        await interaction.response.defer()
+
         self._reveal(chosen_button)
 
         if chosen_button.is_correct:
-            self.db.add_wallet(self.author_id, self.reward)
+            await asyncio.to_thread(
+                self.db.add_wallet, self.author_id, self.reward
+            )
             result_text = (
                 f"**{self.question}**\n\n"
                 f"✅ Correct! You earned {fmt(self.reward)}."
@@ -125,7 +140,7 @@ class TriviaView(discord.ui.View):
                 f"but the correct answer was **{self.correct}**."
             )
 
-        await interaction.response.edit_message(
+        await interaction.edit_original_response(
             content=result_text, embed=None, view=self
         )
 
@@ -135,10 +150,14 @@ class TriviaView(discord.ui.View):
         self.answered = True
         self._cancel_countdown()
         self._reveal(chosen_button=None)
+
         if self.message:
             try:
                 await self.message.edit(
-                    content=f"**{self.question}**\n\n⏰ Time's up! The correct answer was **{self.correct}**.",
+                    content=(
+                        f"**{self.question}**\n\n"
+                        f"⏰ Time's up! The correct answer was **{self.correct}**."
+                    ),
                     embed=None,
                     view=self,
                 )
@@ -160,10 +179,17 @@ class Games(commands.Cog):
             self._user_pools[user_id] = pool
         return pool.pop()
 
-    @app_commands.command(description="Answer a multiple-choice question to win coins.")
+    @app_commands.command(
+        description="Answer a multiple-choice question to win coins."
+    )
     async def trivia(self, interaction: discord.Interaction):
-        if await check_cooldown(self.db, interaction, "trivia", config.TRIVIA_COOLDOWN):
+        if await check_cooldown(
+            self.db, interaction, "trivia", config.TRIVIA_COOLDOWN
+        ):
             return
+
+        # Defer immediately after cooldown check so question prep & DB writes can't time out
+        await interaction.response.defer()
 
         question, correct, wrongs = self._next_question(interaction.user.id)
         options = [correct, *wrongs]
@@ -178,7 +204,8 @@ class Games(commands.Cog):
             reward=config.TRIVIA_REWARD,
             timeout=config.TRIVIA_TIMEOUT,
         )
-        await interaction.response.send_message(
+
+        view.message = await interaction.followup.send(
             embed=_question_embed(
                 question,
                 config.TRIVIA_TIMEOUT,
@@ -186,13 +213,17 @@ class Games(commands.Cog):
                 discord.Color.blurple(),
             ),
             view=view,
+            wait=True,
         )
+
         # Only start the cooldown once the question was actually delivered
-        self.db.set_cooldown(interaction.user.id, "trivia")
-        view.message = await interaction.original_response()
+        await asyncio.to_thread(
+            self.db.set_cooldown, interaction.user.id, "trivia"
+        )
         view.countdown_task = asyncio.create_task(view.countdown())
 
-    # TODO: /rps <rock|paper|scissors>     - beat the bot for RPS_REWARD
+
+# TODO: /rps <rock|paper|scissors>     - beat the bot for RPS_REWARD
 
 
 async def setup(bot: commands.Bot):

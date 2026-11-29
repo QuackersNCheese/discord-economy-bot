@@ -1,5 +1,6 @@
 """Small formatting / parsing helpers shared by the cogs."""
 
+import asyncio
 import math
 
 import discord
@@ -52,13 +53,18 @@ def apply_earn_bonus(db, user_id: int, amount: int) -> tuple[int, str]:
     return boosted, f"\n✨ Earnings bonus: {parts} (+{round(total * 100)}%)"
 
 
-async def check_cooldown(db, interaction: discord.Interaction, name: str, seconds: int) -> bool:
+async def check_cooldown(
+    db, interaction: discord.Interaction, name: str, seconds: int
+) -> bool:
     """If the user is on cooldown for /name, tell them and return True."""
-    remaining = db.cooldown_remaining(interaction.user.id, name, seconds)
+    remaining = await asyncio.to_thread(
+        db.cooldown_remaining, interaction.user.id, name, seconds
+    )
     if remaining > 0:
-        await interaction.response.send_message(
-            f"⏳ You can use `/{name}` again in **{fmt_duration(remaining)}**.",
-            ephemeral=True,
-        )
+        msg = f"⏳ You can use `/{name}` again in **{fmt_duration(remaining)}**."
+        if interaction.response.is_done():
+            await interaction.followup.send(msg, ephemeral=True)
+        else:
+            await interaction.response.send_message(msg, ephemeral=True)
         return True
     return False
