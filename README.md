@@ -8,9 +8,9 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 
 - 💰 **Wallet and bank:** money in the bank earns interest every day
 - 📅 **Earning:** daily rewards, hourly jobs and fishing, each with its own cooldown
-- 🧠 **Mini-games:** trivia with clickable buttons and rock paper scissors. You earn coins for playing; nothing is ever bet
-- 🛒 **Shop and inventory:** items that actually do things (a fishing rod unlocks `/fish`, while a laptop and charms boost your earnings)
-- 🏆 **Leaderboard** by net worth
+- 🧠 **Mini-games:** trivia with clickable buttons. You earn coins for playing.
+- 🛒 **Shop and inventory:** items that actually do things (a fishing rod unlocks `/fish`, while a laptop and professional advantages boost your earnings)
+- 🏆 **Leaderboard** by net worth and trophy ownership
 - ⚙️ **Everything tunable** from one `config.py` file
 
 ## Commands
@@ -33,7 +33,6 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 | Command | What it does |
 |---------|--------------|
 | `/trivia` | Answer a multiple-choice question with buttons to win 100 coins |
-| `/rps <rock/paper/scissors>` | Beat the bot at rock paper scissors to win 30 coins |
 
 ### Shop
 
@@ -46,17 +45,19 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 | Item | Price | Effect |
 |------|-------|--------|
 | 🎣 Fishing Rod | 750 | Unlocks `/fish` |
-| 💻 Laptop | 1,500 | Command earnings pay 50% more |
-| ❤️ Ruby Charm | 2,500 | Command earnings pay 10% more |
-| 💙 Sapphire Charm | 5,000 | Command earnings pay 20% more |
-| 💚 Emerald Charm | 10,000 | Command earnings pay 30% more |
-| 💜 Amethyst Charm | 20,000 | Command earnings pay 40% more |
-| 💎 Diamond Charm | 50,000 | Command earnings pay 60% more |
-| 🏆 Golden Trophy | 100,000 | Does nothing. Proves everything. |
+| 💻 Laptop | 1,500 | Earnings pay 50% more |
+| 👔 Professional Wardrobe | 2,500 | Earnings pay 10% more |
+| 🚕 Driver | 5,000 | Earnings pay 20% more |
+| 🤵‍♂️ Servants | 10,000 | Earnings pay 30% more |
+| 🎓 College Degree | 20,000 | Earnings pay 40% more |
+| 🩺 Advanced Degree | 50,000 | Earnings pay 50% more |
+| 🏢 Condominium | 100,000 | Earnings pay 50% more |
+| ✈️ Learjet | 200,000 | Earnings pay 50% more |
+| 🏆 Golden Trophy | 100_000_000 | Earnings pay 25% more; stacks with no limit. |
 
 ### Earning bonuses
 
-The 💻 Laptop and all charms increase direct command rewards: `/work`, the `/daily` per diem, and `/fish` sale values. Bonuses are additive and each item type only counts once. Laptops and charms are unique, so buying a second copy is blocked. Bank interest is not boosted.
+The 💻 Laptop and all charms increase direct command rewards: `/work`, the `/daily` per diem, and `/fish` sale values. Bonuses are additive and each item type only counts once except the trophy. Laptops and professional advantages are unique, so buying a second copy is blocked. Bank interest is not boosted.
 
 ### Admin
 
@@ -138,15 +139,23 @@ All the numbers live in [`config.py`](config.py): the currency emoji, starting b
 
 ```
 discord-economy-bot/
-├── bot.py           # Starts the bot, loads cogs, registers slash commands
-├── config.py        # All the tunable numbers
-├── database.py      # Saves balances, cooldowns and items to economy.json
-├── utils.py         # Formatting and cooldown helpers
-└── cogs/
-    ├── economy.py   # balance, daily, work, fish, pay, bank, leaderboard
-    ├── games.py     # trivia (buttons), rock paper scissors
-    ├── shop.py      # shop, buy, inventory
-    └── admin.py     # addmoney, resetuser
+├── bot.py              # Starts the bot, loads cogs, registers slash commands
+├── config.py           # All the tunable numbers
+├── database.py         # Saves balances, cooldowns and items to economy.json
+├── utils.py            # Formatting and cooldown helpers
+├── validate_trivia.py  # Checks trivia.json for errors and duplicates
+├── requirements.txt    # Environmental requirements list
+├── LICENSE             # MIT license
+├── PRIVACY.md          # Privacy statement
+├── TERMS.md            # TOS
+├── README.md           # This file
+├── cogs/
+|   ├── economy.py      # balance, daily, work, fish, pay, bank, leaderboard
+|   ├── games.py        # trivia (buttons)
+|   ├── shop.py         # shop, buy, inventory
+|   └── admin.py        # addmoney, resetuser
+└── data /
+    └── trivia.json     # trivia questions and answers
 ```
 
 ## How it works
