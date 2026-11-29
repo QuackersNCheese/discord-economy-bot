@@ -119,7 +119,7 @@ class Database:
             return True
 
     def leaderboard(self, limit: int = 10) -> list[tuple[int, int, int]]:
-        """Return [(user_id, net_worth, trophies), ...] richest first."""
+        """Return [(user_id, net_worth, trophies), ...] ranked by net worth + 100k per trophy."""
         with self._lock:
             users = self.data["users"]
             board = [
@@ -130,7 +130,8 @@ class Database:
                 )
                 for user_id_str, record in users.items()
             ]
-        board.sort(key=lambda x: x[1], reverse=True)
+        # Rank by net_worth + (trophies * 100,000), keeping actual net_worth intact for display
+        board.sort(key=lambda x: x[1] + (x[2] * 100_000), reverse=True)
         return board[:limit]
 
     # ---------- cooldowns ----------
