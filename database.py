@@ -131,7 +131,7 @@ class Database:
                 for user_id_str, record in users.items()
             ]
         # Rank by net_worth + (trophies * 100,000), keeping actual net_worth intact for display
-        board.sort(key=lambda x: x[1] + (x[2] * 100_000), reverse=True)
+        board.sort(key=lambda x: x[1] + (x[2] * 100_000_000), reverse=True)
         return board[:limit]
 
     # ---------- cooldowns ----------
