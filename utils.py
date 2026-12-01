@@ -9,8 +9,8 @@ from config import CURRENCY
 
 
 def fmt(amount: int) -> str:
-    """Format an amount of money, e.g. 🪙 **1,250**."""
-    return f"{CURRENCY} **{amount:,}**"
+    """Format an amount of money, e.g. 🪙 1,250 coins."""
+    return f"{CURRENCY} {amount:,} coins"
 
 
 def fmt_duration(seconds: float) -> str:

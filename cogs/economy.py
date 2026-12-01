@@ -8,7 +8,7 @@ from discord import app_commands
 from discord.ext import commands
 
 import config
-from utils import apply_earn_bonus, check_cooldown, parse_amount
+from utils import apply_earn_bonus, check_cooldown, fmt, parse_amount
 
 
 class Economy(commands.Cog):
@@ -37,7 +37,7 @@ class Economy(commands.Cog):
         else:
             compliment = "💵 Not bad, not bad."
         await interaction.followup.send(
-            f"You have ${wallet} in your wallet 👛 and ${bank} in your bank 🏦, for a total of ${total}. {compliment}",
+            f"You have {fmt(wallet)} in your wallet 👛 and {fmt(bank)} in your bank 🏦, for a total of {fmt(total)}. {compliment}",
             ephemeral=True,
         )
 
@@ -66,7 +66,7 @@ class Economy(commands.Cog):
             self.db.set_cooldown, interaction.user.id, "daily"
         )
         await interaction.followup.send(
-            f"💰 You claimed your per diem ${daily_amount} and earned ${interest_amount} in interest!{bonus}"
+            f"💰 You claimed your per diem {fmt(daily_amount)} and earned {fmt(interest_amount)} in interest!{bonus}"
         )
 
     # /work - random WORK_MIN..WORK_MAX + random job, 1h cooldown, item bonuses
@@ -88,7 +88,7 @@ class Economy(commands.Cog):
         await asyncio.to_thread(self.db.add_wallet, member.id, amount)
         await asyncio.to_thread(self.db.set_cooldown, member.id, "work")
         await interaction.followup.send(
-            f"💼 {member.mention} worked hard and earned ${amount}!{bonus}"
+            f"💼 {member.mention} worked hard and earned {fmt(amount)}!{bonus}"
         )
 
     # /pay <member> <amount>
@@ -107,7 +107,7 @@ class Economy(commands.Cog):
             await interaction.followup.send("❌ You can't afford that!")
         else:
             await interaction.followup.send(
-                f"💰 What a goat! {interaction.user.mention} paid {member.mention} ${amount}."
+                f"💰 What a goat! {interaction.user.mention} paid {member.mention} {fmt(amount)}."
             )
 
     # /deposit <amount> - supports "all" / "half" via parse_amount
@@ -134,7 +134,7 @@ class Economy(commands.Cog):
             )
         else:
             await interaction.followup.send(
-                f"🏦 Deposited ${parsed_amount} into your bank.", ephemeral=True
+                f"🏦 Deposited {fmt(parsed_amount)} into your bank.", ephemeral=True
             )
 
     # /withdraw <amount>
@@ -171,7 +171,7 @@ class Economy(commands.Cog):
                 self.db.set_cooldown, user_id, "withdraw"
             )
             await interaction.followup.send(
-                f"🏦 Withdrew ${parsed_amount} from your bank.", ephemeral=True
+                f"🏦 Withdrew {fmt(parsed_amount)} from your bank.", ephemeral=True
             )
 
     # /leaderboard - top 10 by net worth
@@ -187,7 +187,7 @@ class Economy(commands.Cog):
             trophy_text = f" | 🏆 x{trophies}" if trophies > 0 else ""
             embed.add_field(
                 name=f"{i+1}. {user.name}",
-                value=f"Net worth: ${net_worth}{trophy_text}",
+                value=f"Net worth: {fmt(net_worth)}{trophy_text}",
                 inline=False,
             )
         await interaction.followup.send(embed=embed)
@@ -211,7 +211,7 @@ class Economy(commands.Cog):
         )
         if rod_count < 1:
             await interaction.followup.send(
-                f"🎣 You need a **Fishing Rod**! Buy one from the shop for ${config.SHOP_ITEMS['fishing_rod']['price']}.",
+                f"🎣 You need a **Fishing Rod**! Buy one from the shop for {fmt(config.SHOP_ITEMS['fishing_rod']['price'])}.",
                 ephemeral=True,
             )
             return
@@ -225,7 +225,7 @@ class Economy(commands.Cog):
                 apply_earn_bonus, self.db, user.id, value
             )
             await asyncio.to_thread(self.db.add_wallet, user.id, value)
-            message = f"🎣 {user.mention} reeled in a **{name}** and sold it for ${value}!{bonus}"
+            message = f"🎣 {user.mention} reeled in a **{name}** and sold it for {fmt(value)}!{bonus}"
         else:
             message = (
                 f"🎣 {user.mention} reeled in a **{name}**... it's worth nothing."
