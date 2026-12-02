@@ -17,7 +17,7 @@ def _question_embed(
     return discord.Embed(
         description=(
             f"🧠 **Trivia:** {question}\n"
-            f"You have {timeout:g}s to answer for {fmt(reward)}!"
+            f"You have {timeout:g}s to answer for {fmt(reward)} coins."
         ),
         color=color,
     )
@@ -131,7 +131,7 @@ class TriviaView(discord.ui.View):
             )
             result_text = (
                 f"**{self.question}**\n\n"
-                f"✅ Correct! You earned {fmt(self.reward)}."
+                f"✅ Correct! You earned {fmt(self.reward)} coins."
             )
         else:
             result_text = (
