@@ -88,7 +88,7 @@ SHOP_ITEMS = {
         "name": "Fishing Rod",
         "emoji": "🎣",
         "price": 750,
-        "description": "Lets you use /fish. Might break.",
+        "description": "Lets you use /fish, for yourself or another member. Might break.",
     },
     "laptop": {
         "name": "Laptop",

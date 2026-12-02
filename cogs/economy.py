@@ -8,7 +8,7 @@ from discord import app_commands
 from discord.ext import commands
 
 import config
-from utils import apply_earn_bonus, check_cooldown, parse_amount
+from utils import apply_earn_bonus, check_cooldown, fmt, parse_amount
 
 
 class Economy(commands.Cog):
@@ -195,10 +195,21 @@ class Economy(commands.Cog):
 
     # /fish
     @app_commands.command(
-        description="Catch something to sell (needs a fishing rod)."
+        description="Catch something to sell, optionally for another member (needs a fishing rod)."
     )
-    async def fish(self, interaction: discord.Interaction):
+    @app_commands.describe(member="Who gets the money (defaults to you)")
+    async def fish(
+        self,
+        interaction: discord.Interaction,
+        member: discord.Member | None = None,
+    ):
         user = interaction.user
+        target = member or user
+        if target.bot:
+            await interaction.response.send_message(
+                "🎣 You can't fish for a bot!", ephemeral=True
+            )
+            return
         if await check_cooldown(
             self.db, interaction, "fish", config.FISH_COOLDOWN
         ):
@@ -211,7 +222,7 @@ class Economy(commands.Cog):
         )
         if rod_count < 1:
             await interaction.followup.send(
-                f"🎣 You need a **Fishing Rod**! Buy one from the shop for ${config.SHOP_ITEMS['fishing_rod']['price']}.",
+                f"🎣 You need a **Fishing Rod**! Buy one from the shop for {fmt(config.SHOP_ITEMS['fishing_rod']['price'])} coins.",
                 ephemeral=True,
             )
             return
@@ -224,11 +235,15 @@ class Economy(commands.Cog):
             value, bonus = await asyncio.to_thread(
                 apply_earn_bonus, self.db, user.id, value
             )
-            await asyncio.to_thread(self.db.add_wallet, user.id, value)
-            message = f"🎣 {user.mention} reeled in a **{name}** and sold it for ${value}!{bonus}"
+            await asyncio.to_thread(self.db.add_wallet, target.id, value)
+            if target.id == user.id:
+                message = f"🎣 {user.mention} reeled in a **{name}** and sold it for {fmt(value)}!{bonus} coins."
+            else:
+                message = f"🎣 {user.mention} reeled in a **{name}** for {target.mention} and sold it for {fmt(value)}!{bonus} coins."
         else:
+            for_text = "" if target.id == user.id else f" for {target.mention}"
             message = (
-                f"🎣 {user.mention} reeled in a **{name}**... it's worth nothing."
+                f"🎣 {user.mention} reeled in a **{name}**{for_text}... it's worth nothing."
             )
 
         if random.random() < config.ROD_BREAK_CHANCE:
