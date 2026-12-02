@@ -22,7 +22,7 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 | `/balance` | Show your wallet, bank and net worth |
 | `/daily` | Claim 100 coins once every 24 hours, plus 2% interest on your bank (charms boost the per diem, not the interest) |
 | `/work` | Earn 50–200 coins once an hour (a 💻 Laptop and charms pay more) |
-| `/fish` | Catch something to sell (needs a 🎣 Fishing Rod, which can break; charms boost the sale value) |
+| `/fish [member]` | Catch something to sell, for yourself or another member who gets the money (needs a 🎣 Fishing Rod, which can break; charms boost the sale value; bots can't be fished for) |
 | `/pay <member> <amount>` | Send coins to someone |
 | `/deposit <amount>` | Move coins into the bank to earn interest: a number, `half` or `all` |
 | `/withdraw <amount>` | Move coins back to your wallet |
@@ -44,7 +44,7 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 
 | Item | Price | Effect |
 |------|-------|--------|
-| 🎣 Fishing Rod | 750 | Unlocks `/fish` |
+| 🎣 Fishing Rod | 750 | Unlocks `/fish`, for yourself or another member |
 | 💻 Laptop | 1,500 | Earnings pay 50% more |
 | 👔 Professional Wardrobe | 2,500 | Earnings pay 10% more |
 | 🚕 Driver | 5,000 | Earnings pay 20% more |
