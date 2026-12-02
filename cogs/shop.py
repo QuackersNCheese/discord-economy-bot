@@ -11,7 +11,7 @@ from utils import fmt
 
 
 def _choice_label(item: dict) -> str:
-    prefix = f"{item['emoji']} {item['name']} ({config.CURRENCY} {item['price']:,}) — "
+    prefix = f"{item['emoji']} {item['name']} ({fmt(item['price'])}) — "
     desc = item["description"]
     max_desc = 100 - len(prefix)
     if len(desc) > max_desc:
