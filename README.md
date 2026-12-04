@@ -23,6 +23,7 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 | `/daily` | Claim 100 coins once every 24 hours, plus 2% interest on your bank (charms boost the per diem, not the interest) |
 | `/work` | Earn 50–200 coins once an hour (a 💻 Laptop and charms pay more) |
 | `/fish [member]` | Catch something to sell, for yourself or another member who gets the money (needs a 🎣 Fishing Rod, which can break; charms boost the sale value; bots can't be fished for) |
+| `<>< [@member]` | Send as a normal message to fish the same way as `/fish [member]`, with the same cooldown; the bot answers with a reply |
 | `/pay <member> <amount>` | Send coins to someone |
 | `/deposit <amount>` | Move coins into the bank to earn interest: a number, `half` or `all` |
 | `/withdraw <amount>` | Move coins back to your wallet |
@@ -76,14 +77,15 @@ You'll need **Python 3.10 or newer**.
 
 1. Go to the [Discord Developer Portal](https://discord.com/developers/applications) and click **New Application**.
 2. Open the **Bot** tab and click **Reset Token**. Copy the token and keep it secret.
-3. Copy your **Application ID** from the **General Information** tab.
-4. Invite the bot to your server with this link, swapping in your Application ID:
+3. On the same **Bot** tab, under **Privileged Gateway Intents**, turn on **Message Content Intent** and save. The `<><` command needs it, and the bot won't start without it.
+4. Copy your **Application ID** from the **General Information** tab.
+5. Invite the bot to your server with this link, swapping in your Application ID:
 
    ```
    https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&scope=bot+applications.commands&permissions=18432
    ```
 
-   This gives it the **Send Messages** and **Embed Links** permissions, which is all it needs.
+   This gives it the **Send Messages**, **Embed Links** and **Read Message History** (for replying to `<><`) permissions, which is all it needs.
 
 ### 2. Install
 
