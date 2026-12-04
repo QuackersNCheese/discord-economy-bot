@@ -25,7 +25,7 @@ JOBS = [
     "moderated a Discord server",
 ]
 
-# Fishing (needs a fishing rod from the shop)
+# Fishing (needs a fishing pole from the shop)
 FISH_COOLDOWN = 5 * 60
 ROD_BREAK_CHANCE = 0.05
 # (name, value, weight) - higher weight = more common
@@ -89,6 +89,25 @@ SHOP_ITEMS = {
         "emoji": "🎣",
         "price": 750,
         "description": "Lets you use /fish, for yourself or another member. Might break.",
+        "fish_bonus": 0,
+    },
+    "carbon_fiber_rod": {
+        "name": "Carbon Fiber Rod",
+        "emoji": "🪝",
+        "price": 25_000,
+        "description": "Fish sell for 25% more. Never breaks.",
+        "fish_bonus": 0.25,
+        "unbreakable": True,
+        "unique": True,
+    },
+    "master_angler_rod": {
+        "name": "Master Angler Rod",
+        "emoji": "🔱",
+        "price": 50_000,
+        "description": "Fish sell for 50% more. Never breaks.",
+        "fish_bonus": 0.50,
+        "unbreakable": True,
+        "unique": True,
     },
     "laptop": {
         "name": "Laptop",
