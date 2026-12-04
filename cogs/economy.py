@@ -216,20 +216,15 @@ class Economy(commands.Cog):
     ):
         user = interaction.user
         target = member or user
-        if target.bot:
-            await interaction.response.send_message(
-                BOT_FISH_REFUSAL, ephemeral=True
-            )
-            return
-        if await check_cooldown(
-            self.db, interaction, "fish", config.FISH_COOLDOWN
-        ):
+        # Refuse before deferring: after a public defer the refusal can't be private
+        refusal = await self._claim_fishing(user, target)
+        if refusal:
+            await interaction.response.send_message(refusal, ephemeral=True)
             return
 
         await interaction.response.defer(thinking=True)
 
-        fished, message = await self._do_fish(user, target)
-        await interaction.followup.send(message, ephemeral=not fished)
+        await interaction.followup.send(await self._do_fish(user, target))
 
     # <>< [@member] - text version of /fish
     @commands.Cog.listener()
@@ -255,34 +250,41 @@ class Economy(commands.Cog):
                     )
                     return
 
-        _, reply = await self._do_fish(message.author, target)
+        reply = await self._claim_fishing(message.author, target)
+        if reply is None:
+            reply = await self._do_fish(message.author, target)
         await message.reply(reply, mention_author=False)
 
-    async def _do_fish(
+    async def _claim_fishing(
         self, fisher: discord.Member, target: discord.Member
-    ) -> tuple[bool, str]:
-        """Fish with `fisher`'s rod and pay `target`.
+    ) -> str | None:
+        """Check that `fisher` may fish for `target`, and start their cooldown.
 
-        Return (True, result) after fishing, or (False, reason) if refused.
+        Return None if they may, or else the reason they may not.
         """
         if target.bot:
-            return False, BOT_FISH_REFUSAL
+            return BOT_FISH_REFUSAL
 
         rod_count = await asyncio.to_thread(
             self.db.get_item_count, fisher.id, "fishing_rod"
         )
         if rod_count < 1:
-            return (
-                False,
-                f"🎣 You need a **Fishing Rod**! Buy one from the shop for {fmt(config.SHOP_ITEMS['fishing_rod']['price'])}.",
-            )
+            return f"🎣 You need a **Fishing Rod**! Buy one from the shop for {fmt(config.SHOP_ITEMS['fishing_rod']['price'])}."
 
         remaining = await asyncio.to_thread(
             self.db.try_start_cooldown, fisher.id, "fish", config.FISH_COOLDOWN
         )
         if remaining > 0:
-            return False, cooldown_message("fish", remaining)
+            return cooldown_message("fish", remaining, text_command="<><")
+        return None
 
+    async def _do_fish(
+        self, fisher: discord.Member, target: discord.Member
+    ) -> str:
+        """Fish with `fisher`'s rod, pay `target` and return the result.
+
+        Only call this after _claim_fishing has returned None.
+        """
         name, value, _ = random.choices(
             config.FISH, weights=[f[2] for f in config.FISH]
         )[0]
@@ -307,7 +309,7 @@ class Economy(commands.Cog):
             )
             message += "\n💥 Your fishing rod snapped! Buy a new one in `/shop`."
 
-        return True, message
+        return message
 
 
 async def setup(bot: commands.Bot):

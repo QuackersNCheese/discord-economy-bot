@@ -62,9 +62,17 @@ def apply_earn_bonus(db, user_id: int, amount: int) -> tuple[int, str]:
     )
 
 
-def cooldown_message(name: str, remaining: float) -> str:
-    """The reply for someone who is still on cooldown for /name."""
-    return f"⏳ You can use `/{name}` again in **{fmt_duration(remaining)}**."
+def cooldown_message(
+    name: str, remaining: float, text_command: str | None = None
+) -> str:
+    """The reply for someone who is still on cooldown for /name.
+
+    Pass `text_command` if the command can also be sent as a normal message.
+    """
+    commands = f"`/{name}`"
+    if text_command:
+        commands += f" or `{text_command}`"
+    return f"⏳ You can use {commands} again in **{fmt_duration(remaining)}**."
 
 
 async def check_cooldown(
