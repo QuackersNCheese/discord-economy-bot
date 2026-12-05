@@ -12,7 +12,7 @@ from database import Database
 load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
 GUILD_ID = os.getenv("GUILD_ID")  # optional: syncs commands instantly to one server
-
+#GUILD_ID = None
 COGS = ["cogs.economy", "cogs.shop", "cogs.admin", "cogs.games"]
 
 log = logging.getLogger("economy")
