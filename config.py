@@ -25,7 +25,7 @@ JOBS = [
     "moderated a Discord server",
 ]
 
-# Fishing (needs a fishing pole from the shop)
+# Fishing (needs a fishing rod from the shop)
 FISH_COOLDOWN = 5 * 60
 ROD_BREAK_CHANCE = 0.05
 # (name, value, weight) - higher weight = more common
