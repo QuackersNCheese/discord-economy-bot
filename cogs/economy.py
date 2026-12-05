@@ -246,14 +246,20 @@ class Economy(commands.Cog):
                     target = await message.guild.fetch_member(member_id)
                 except discord.HTTPException:
                     await message.reply(
-                        "🎣 I can't find that member!", mention_author=False
+                        "🎣 I can't find that member!",
+                        mention_author=False,
+                        allowed_mentions=discord.AllowedMentions.none(),
                     )
                     return
 
         reply = await self._claim_fishing(message.author, target)
         if reply is None:
             reply = await self._do_fish(message.author, target)
-        await message.reply(reply, mention_author=False)
+        await message.reply(
+            reply,
+            mention_author=False,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
 
     async def _claim_fishing(
         self, fisher: discord.Member, target: discord.Member
