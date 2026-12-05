@@ -265,7 +265,6 @@ class Economy(commands.Cog):
         self, fisher: discord.Member, target: discord.Member
     ) -> str | None:
         """Check that `fisher` may fish for `target`, and start their cooldown.
-
         Return None if they may, or else the reason they may not.
         """
         if target.bot:
