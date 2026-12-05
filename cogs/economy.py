@@ -217,16 +217,14 @@ class Economy(commands.Cog):
         user = interaction.user
         target = member or user
         # Refuse before deferring: after a public defer the refusal can't be private
-        refusal, rod_id = await self._claim_fishing(user, target)
+        refusal = await self._claim_fishing(user, target)
         if refusal:
             await interaction.response.send_message(refusal, ephemeral=True)
             return
 
         await interaction.response.defer(thinking=True)
 
-        await interaction.followup.send(
-            await self._do_fish(user, target, rod_id)
-        )
+        await interaction.followup.send(await self._do_fish(user, target))
 
     # <>< [@member] - text version of /fish
     @commands.Cog.listener()
@@ -256,7 +254,7 @@ class Economy(commands.Cog):
                     await message.delete(delay=4.0)
                     return
 
-        reply, rod_id = await self._claim_fishing(message.author, target)
+        reply = await self._claim_fishing(message.author, target)
         if reply is not None:
             await message.reply(
                 reply,
@@ -270,52 +268,54 @@ class Economy(commands.Cog):
                 pass
             return
 
-        result = await self._do_fish(message.author, target, rod_id)
+        result = await self._do_fish(message.author, target)
         await message.reply(
             result,
             mention_author=False,
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
-    async def _claim_fishing(
-        self, fisher: discord.Member, target: discord.Member
-    ) -> tuple[str | None, str | None]:
-        """Check that `fisher` may fish for `target`, and start their cooldown.
-        Return (None, rod_id) with their best rod if they may, or else
-        (reason, None).
-        """
-        if target.bot:
-            return BOT_FISH_REFUSAL, None
-
-        inventory = await asyncio.to_thread(self.db.get_inventory, fisher.id)
+    async def _best_rod(self, user_id: int) -> str | None:
+        """Return the item id of the best fishing rod `user_id` owns, if any."""
+        inventory = await asyncio.to_thread(self.db.get_inventory, user_id)
         owned_rods = [
             item_id
             for item_id, count in inventory
             if count > 0 and "fish_bonus" in config.SHOP_ITEMS.get(item_id, {})
         ]
-        if not owned_rods:
-            return (
-                f"🎣 You need a **fishing rod**! Buy one from `/shop`, starting at {fmt(config.SHOP_ITEMS['fishing_rod']['price'])}.",
-                None,
-            )
-        rod_id = max(
-            owned_rods, key=lambda i: config.SHOP_ITEMS[i]["fish_bonus"]
+        return max(
+            owned_rods,
+            key=lambda i: config.SHOP_ITEMS[i]["fish_bonus"],
+            default=None,
         )
+
+    async def _claim_fishing(
+        self, fisher: discord.Member, target: discord.Member
+    ) -> str | None:
+        """Check that `fisher` may fish for `target`, and start their cooldown.
+        Return None if they may, or else the reason they may not.
+        """
+        if target.bot:
+            return BOT_FISH_REFUSAL
+
+        if await self._best_rod(fisher.id) is None:
+            return f"🎣 You need a **fishing rod**! Buy one from `/shop`, starting at {fmt(config.SHOP_ITEMS['fishing_rod']['price'])}."
 
         remaining = await asyncio.to_thread(
             self.db.try_start_cooldown, fisher.id, "fish", config.FISH_COOLDOWN
         )
         if remaining > 0:
-            return cooldown_message("fish", remaining, text_command="<><"), None
-        return None, rod_id
+            return cooldown_message("fish", remaining, text_command="<><")
+        return None
 
     async def _do_fish(
-        self, fisher: discord.Member, target: discord.Member, rod_id: str
+        self, fisher: discord.Member, target: discord.Member
     ) -> str:
-        """Fish with `fisher`'s `rod_id`, pay `target` and return the result.
+        """Fish with `fisher`'s best rod, pay `target` and return the result.
 
-        Only call this with the rod_id that _claim_fishing returned.
+        Only call this after _claim_fishing has returned None.
         """
+        rod_id = await self._best_rod(fisher.id) or "fishing_rod"
         rod = config.SHOP_ITEMS[rod_id]
         name, value, _ = random.choices(
             config.FISH, weights=[f[2] for f in config.FISH]
@@ -337,7 +337,7 @@ class Economy(commands.Cog):
 
         if not rod.get("unbreakable") and random.random() < config.ROD_BREAK_CHANCE:
             await asyncio.to_thread(self.db.remove_item, fisher.id, rod_id)
-            message += f"\n💥 Your fishing rod snapped! Buy a new one in `/shop`."
+            message += "\n💥 Your fishing rod snapped! Buy a new one in `/shop`."
 
         return message
 
