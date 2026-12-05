@@ -249,14 +249,28 @@ class Economy(commands.Cog):
                         "🎣 I can't find that member!",
                         mention_author=False,
                         allowed_mentions=discord.AllowedMentions.none(),
+                        delete_after=4.0,
                     )
+                    await message.delete(delay=4.0)
                     return
 
         reply = await self._claim_fishing(message.author, target)
-        if reply is None:
-            reply = await self._do_fish(message.author, target)
+        if reply is not None:
+            await message.reply(
+                reply,
+                mention_author=False,
+                allowed_mentions=discord.AllowedMentions.none(),
+                delete_after=4.0,
+            )
+            try:
+                await message.delete(delay=4.0)
+            except (discord.Forbidden, discord.NotFound):
+                pass
+            return
+
+        result = await self._do_fish(message.author, target)
         await message.reply(
-            reply,
+            result,
             mention_author=False,
             allowed_mentions=discord.AllowedMentions.none(),
         )

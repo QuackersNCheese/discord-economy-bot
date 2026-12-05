@@ -82,7 +82,7 @@ You'll need **Python 3.10 or newer**.
 5. Invite the bot to your server with this link, swapping in your Application ID:
 
    ```
-   https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&scope=bot+applications.commands&permissions=83968
+   https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&scope=bot+applications.commands&permissions=92160
    ```
 
    This gives it the **Send Messages**, **Embed Links** and **Read Message History** (for replying to `<><`) permissions, which is all it needs. If your bot was invited with an older link, give its role **Read Message History** in your server settings.
