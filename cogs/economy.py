@@ -275,6 +275,20 @@ class Economy(commands.Cog):
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
+    async def _best_rod(self, user_id: int) -> str | None:
+        """Return the item id of the best fishing rod `user_id` owns, if any."""
+        inventory = await asyncio.to_thread(self.db.get_inventory, user_id)
+        owned_rods = [
+            item_id
+            for item_id, count in inventory
+            if count > 0 and "fish_bonus" in config.SHOP_ITEMS.get(item_id, {})
+        ]
+        return max(
+            owned_rods,
+            key=lambda i: config.SHOP_ITEMS[i]["fish_bonus"],
+            default=None,
+        )
+
     async def _claim_fishing(
         self, fisher: discord.Member, target: discord.Member
     ) -> str | None:
@@ -284,11 +298,8 @@ class Economy(commands.Cog):
         if target.bot:
             return BOT_FISH_REFUSAL
 
-        rod_count = await asyncio.to_thread(
-            self.db.get_item_count, fisher.id, "fishing_rod"
-        )
-        if rod_count < 1:
-            return f"🎣 You need a **Fishing Rod**! Buy one from the shop for {fmt(config.SHOP_ITEMS['fishing_rod']['price'])}."
+        if await self._best_rod(fisher.id) is None:
+            return f"🎣 You need a **fishing rod**! Buy one from `/shop`, starting at {fmt(config.SHOP_ITEMS['fishing_rod']['price'])}."
 
         remaining = await asyncio.to_thread(
             self.db.try_start_cooldown, fisher.id, "fish", config.FISH_COOLDOWN
@@ -300,16 +311,18 @@ class Economy(commands.Cog):
     async def _do_fish(
         self, fisher: discord.Member, target: discord.Member
     ) -> str:
-        """Fish with `fisher`'s rod, pay `target` and return the result.
+        """Fish with `fisher`'s best rod, pay `target` and return the result.
 
         Only call this after _claim_fishing has returned None.
         """
+        rod_id = await self._best_rod(fisher.id) or "fishing_rod"
+        rod = config.SHOP_ITEMS[rod_id]
         name, value, _ = random.choices(
             config.FISH, weights=[f[2] for f in config.FISH]
         )[0]
         if value:
             value, bonus = await asyncio.to_thread(
-                apply_earn_bonus, self.db, fisher.id, value
+                apply_earn_bonus, self.db, fisher.id, value, rod
             )
             await asyncio.to_thread(self.db.add_wallet, target.id, value)
             if target.id == fisher.id:
@@ -322,10 +335,8 @@ class Economy(commands.Cog):
                 f"🎣 {fisher.mention} reeled in a **{name}**{for_text}... it's worth nothing."
             )
 
-        if random.random() < config.ROD_BREAK_CHANCE:
-            await asyncio.to_thread(
-                self.db.remove_item, fisher.id, "fishing_rod"
-            )
+        if not rod.get("unbreakable") and random.random() < config.ROD_BREAK_CHANCE:
+            await asyncio.to_thread(self.db.remove_item, fisher.id, rod_id)
             message += "\n💥 Your fishing rod snapped! Buy a new one in `/shop`."
 
         return message
