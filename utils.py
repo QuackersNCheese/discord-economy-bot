@@ -62,6 +62,19 @@ def apply_earn_bonus(db, user_id: int, amount: int) -> tuple[int, str]:
     )
 
 
+def cooldown_message(
+    name: str, remaining: float, text_command: str | None = None
+) -> str:
+    """The reply for someone who is still on cooldown for /name.
+
+    Pass `text_command` if the command can also be sent as a normal message.
+    """
+    commands = f"`/{name}`"
+    if text_command:
+        commands += f" or `{text_command}`"
+    return f"⏳ You can use {commands} again in **{fmt_duration(remaining)}**."
+
+
 async def check_cooldown(
     db, interaction: discord.Interaction, name: str, seconds: int
 ) -> bool:
@@ -70,7 +83,7 @@ async def check_cooldown(
         db.cooldown_remaining, interaction.user.id, name, seconds
     )
     if remaining > 0:
-        msg = f"⏳ You can use `/{name}` again in **{fmt_duration(remaining)}**."
+        msg = cooldown_message(name, remaining)
         if interaction.response.is_done():
             await interaction.followup.send(msg, ephemeral=True)
         else:

@@ -21,6 +21,7 @@ log = logging.getLogger("economy")
 class EconomyBot(commands.Bot):
     def __init__(self):
         intents = discord.Intents.default()
+        intents.message_content = True  # needed to read the <>< fishing command
         super().__init__(command_prefix=commands.when_mentioned, intents=intents)
         self.db = Database("economy.json")
 

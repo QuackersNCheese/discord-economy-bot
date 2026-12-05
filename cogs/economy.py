@@ -2,13 +2,24 @@
 
 import asyncio
 import random
+import re
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 
 import config
-from utils import apply_earn_bonus, check_cooldown, fmt, parse_amount
+from utils import (
+    apply_earn_bonus,
+    check_cooldown,
+    cooldown_message,
+    fmt,
+    parse_amount,
+)
+
+# A whole message of "<><", optionally followed by one member mention
+FISH_TEXT_PATTERN = re.compile(r"<><(?:\s+<@!?(\d+)>)?")
+BOT_FISH_REFUSAL = "🎣 You can't fish for a bot!"
 
 
 class Economy(commands.Cog):
@@ -205,54 +216,100 @@ class Economy(commands.Cog):
     ):
         user = interaction.user
         target = member or user
-        if target.bot:
-            await interaction.response.send_message(
-                "🎣 You can't fish for a bot!", ephemeral=True
-            )
-            return
-        if await check_cooldown(
-            self.db, interaction, "fish", config.FISH_COOLDOWN
-        ):
+        # Refuse before deferring: after a public defer the refusal can't be private
+        refusal = await self._claim_fishing(user, target)
+        if refusal:
+            await interaction.response.send_message(refusal, ephemeral=True)
             return
 
         await interaction.response.defer(thinking=True)
 
-        rod_count = await asyncio.to_thread(
-            self.db.get_item_count, user.id, "fishing_rod"
-        )
-        if rod_count < 1:
-            await interaction.followup.send(
-                f"🎣 You need a **Fishing Rod**! Buy one from the shop for {fmt(config.SHOP_ITEMS['fishing_rod']['price'])}.",
-                ephemeral=True,
-            )
+        await interaction.followup.send(await self._do_fish(user, target))
+
+    # <>< [@member] - text version of /fish
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message):
+        if message.author.bot or message.guild is None:
+            return
+        match = FISH_TEXT_PATTERN.fullmatch(message.content.strip())
+        if match is None:
             return
 
-        await asyncio.to_thread(self.db.set_cooldown, user.id, "fish")
+        target = message.author
+        # Use the typed mention, not message.mentions, which includes reply pings
+        if match[1]:
+            member_id = int(match[1])
+            target = message.guild.get_member(member_id)
+            if target is None:
+                # Without the members intent most members aren't cached
+                try:
+                    target = await message.guild.fetch_member(member_id)
+                except discord.HTTPException:
+                    await message.reply(
+                        "🎣 I can't find that member!", mention_author=False
+                    )
+                    return
+
+        reply = await self._claim_fishing(message.author, target)
+        if reply is None:
+            reply = await self._do_fish(message.author, target)
+        await message.reply(reply, mention_author=False)
+
+    async def _claim_fishing(
+        self, fisher: discord.Member, target: discord.Member
+    ) -> str | None:
+        """Check that `fisher` may fish for `target`, and start their cooldown.
+
+        Return None if they may, or else the reason they may not.
+        """
+        if target.bot:
+            return BOT_FISH_REFUSAL
+
+        rod_count = await asyncio.to_thread(
+            self.db.get_item_count, fisher.id, "fishing_rod"
+        )
+        if rod_count < 1:
+            return f"🎣 You need a **Fishing Rod**! Buy one from the shop for {fmt(config.SHOP_ITEMS['fishing_rod']['price'])}."
+
+        remaining = await asyncio.to_thread(
+            self.db.try_start_cooldown, fisher.id, "fish", config.FISH_COOLDOWN
+        )
+        if remaining > 0:
+            return cooldown_message("fish", remaining, text_command="<><")
+        return None
+
+    async def _do_fish(
+        self, fisher: discord.Member, target: discord.Member
+    ) -> str:
+        """Fish with `fisher`'s rod, pay `target` and return the result.
+
+        Only call this after _claim_fishing has returned None.
+        """
         name, value, _ = random.choices(
             config.FISH, weights=[f[2] for f in config.FISH]
         )[0]
         if value:
             value, bonus = await asyncio.to_thread(
-                apply_earn_bonus, self.db, user.id, value
+                apply_earn_bonus, self.db, fisher.id, value
             )
             await asyncio.to_thread(self.db.add_wallet, target.id, value)
-            if target.id == user.id:
-                message = f"🎣 {user.mention} reeled in a **{name}** and sold it for {fmt(value)}!{bonus}"
+            if target.id == fisher.id:
+                message = f"🎣 {fisher.mention} reeled in a **{name}** and sold it for {fmt(value)}!{bonus}"
             else:
-                message = f"🎣 {user.mention} reeled in a **{name}** for {target.mention} and sold it for {fmt(value)}!{bonus}"
+                message = f"🎣 {fisher.mention} reeled in a **{name}** for {target.mention} and sold it for {fmt(value)}!{bonus}"
         else:
-            for_text = "" if target.id == user.id else f" for {target.mention}"
+            for_text = "" if target.id == fisher.id else f" for {target.mention}"
             message = (
-                f"🎣 {user.mention} reeled in a **{name}**{for_text}... it's worth nothing."
+                f"🎣 {fisher.mention} reeled in a **{name}**{for_text}... it's worth nothing."
             )
 
         if random.random() < config.ROD_BREAK_CHANCE:
             await asyncio.to_thread(
-                self.db.remove_item, user.id, "fishing_rod"
+                self.db.remove_item, fisher.id, "fishing_rod"
             )
             message += "\n💥 Your fishing rod snapped! Buy a new one in `/shop`."
 
-        await interaction.followup.send(message)
+        return message
 
 
 async def setup(bot: commands.Bot):

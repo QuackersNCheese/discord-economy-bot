@@ -150,6 +150,17 @@ class Database:
             user["cooldowns"][name] = time.time()
             self.save()
 
+    def try_start_cooldown(self, user_id: int, name: str, seconds: int) -> float:
+        """Start the cooldown if `name` is ready. Return 0 if started, else seconds left.
+
+        Checks and sets under one lock hold, so two uses at once can't both pass.
+        """
+        with self._lock:
+            remaining = self.cooldown_remaining(user_id, name, seconds)
+            if remaining <= 0:
+                self.set_cooldown(user_id, name)
+            return remaining
+
     # ---------- inventory ----------
 
     def add_item(self, user_id: int, item_id: str, quantity: int = 1) -> None:
