@@ -1,6 +1,6 @@
 # 🪙 Discord Economy Bot
 
-A Discord economy bot built with Python, [discord.py](https://github.com/Rapptz/discord.py) slash commands. All the data is saved to a single JSON file, so there's no database to set up. Earn coins from jobs, fishing and mini-games, watch your savings grow in the bank, and spend it all in the shop.
+A Discord economy bot built with Python, [discord.py](https://github.com/Rapptz/discord.py) slash commands. All the data is saved to a local SQLite database file, so there's nothing to install or set up. Earn coins from jobs, fishing and mini-games, watch your savings grow in the bank, and spend it all in the shop.
 
 Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/watch?v=yb_-y73Za5o&pp=0gcJCUEMAYcqIYzv).
 
@@ -135,7 +135,7 @@ GUILD_ID=
 python bot.py
 ```
 
-Player data is saved to `economy.json`, which is created automatically the first time someone uses a command. Open it any time to see exactly what's stored.
+Player data is saved to `economy.db` (SQLite), which is created automatically on first start. If an older `economy.json` is sitting next to it, its data is imported once on the first start and the file is left untouched as a backup. Restarts never re-import it. You can inspect the data any time with the `sqlite3` command-line tool.
 
 ## Customizing
 
@@ -147,7 +147,7 @@ All the numbers live in [`config.py`](config.py): the currency emoji, starting b
 discord-economy-bot/
 ├── bot.py              # Starts the bot, loads cogs, registers slash commands
 ├── config.py           # All the tunable numbers
-├── database.py         # Saves balances, cooldowns and items to economy.json
+├── database.py         # Saves balances, cooldowns and items to economy.db (SQLite)
 ├── utils.py            # Formatting and cooldown helpers
 ├── validate_trivia.py  # Checks trivia.json for errors and duplicates
 ├── requirements.txt    # Environmental requirements list
@@ -167,7 +167,7 @@ discord-economy-bot/
 ## How it works
 
 - **Cogs** keep each group of commands in its own file. `bot.py` loads them on startup.
-- **All the data is one Python dict** (`{"users": {user_id: {wallet, bank, cooldowns, inventory}}}`), loaded from `economy.json` on startup and saved after every change.
+- **All the data lives in SQLite** (`users`, `cooldowns` and `inventory` tables). Each change is a transaction, so multi-step actions like `/pay` and buying an item are saved together or not at all.
 - **Saves can't corrupt the file.** Each save writes to a temp file first and then swaps it in, so a crash mid-save leaves the old file intact.
 - **Money can't go negative.** Every spend checks the balance first and returns `False` if you can't afford it.
 - **Cooldowns are saved too**, so restarting the bot doesn't reset everyone's `/daily`.

@@ -23,7 +23,7 @@ class EconomyBot(commands.Bot):
         intents = discord.Intents.default()
         intents.message_content = True  # needed to read the <>< fishing command
         super().__init__(command_prefix=commands.when_mentioned, intents=intents)
-        self.db = Database("economy.json")
+        self.db = Database("economy.db", legacy_json="economy.json")
 
     async def setup_hook(self) -> None:
         self.db.load()
@@ -48,6 +48,10 @@ class EconomyBot(commands.Bot):
                 "GUILD_ID is not set, so Discord may take up to an hour to show new "
                 "commands. Set GUILD_ID in .env to sync instantly while developing."
             )
+
+    async def close(self) -> None:
+        await super().close()
+        self.db.close()
 
     async def on_ready(self) -> None:
         log.info("Logged in as %s (%s)", self.user, self.user.id)

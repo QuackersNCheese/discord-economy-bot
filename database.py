@@ -1,161 +1,281 @@
-"""Stores everything in one Python dict, saved to a JSON file.
+"""Stores everything in a SQLite database (built-in sqlite3, no extra dependency).
 
-The file looks like this:
-{
-  "users": {
-    "123456789": {
-      "wallet": 100,
-      "bank": 0,
-      "cooldowns": {"daily": 1730000000.0},
-      "inventory": {"laptop": 1}
-    }
-  }
-}
+Tables:
+  users(user_id, wallet, bank)
+  cooldowns(user_id, name, last_used)
+  inventory(user_id, item, count)   -- rows come back in the order items were obtained
+  meta(key, value)                  -- remembers that economy.json was already imported
 
-JSON keys are always strings, so user IDs are stored as str(user_id).
+Every public method runs in one transaction, so multi-step changes (transfer, buy_item)
+are saved together or not at all. Methods are called through asyncio.to_thread, so the
+connection is shared across threads and guarded by a lock.
+
+On first start, an existing economy.json is imported once. The file is never modified.
 """
 
 import json
+import logging
 import os
+import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 
 from config import SHOP_ITEMS, STARTING_BALANCE
 
+log = logging.getLogger("economy")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    user_id INTEGER PRIMARY KEY,
+    wallet  INTEGER NOT NULL CHECK (wallet >= 0),
+    bank    INTEGER NOT NULL DEFAULT 0 CHECK (bank >= 0)
+);
+CREATE TABLE IF NOT EXISTS cooldowns (
+    user_id   INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    name      TEXT    NOT NULL,
+    last_used REAL    NOT NULL,
+    PRIMARY KEY (user_id, name)
+);
+CREATE TABLE IF NOT EXISTS inventory (
+    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    item    TEXT    NOT NULL,
+    count   INTEGER NOT NULL CHECK (count > 0),
+    PRIMARY KEY (user_id, item)
+);
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+"""
+
+MIGRATION_KEY = "json_migrated"
+
 
 class Database:
-    def __init__(self, path: str):
+    def __init__(self, path: str, legacy_json: str | None = None):
         self.path = path
-        self.data = {"users": {}}
+        self.legacy_json = legacy_json
         self._lock = threading.RLock()
+        self._depth = 0
+        # isolation_level=None: we issue BEGIN/COMMIT ourselves (see _tx).
+        self._conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self._conn.execute("PRAGMA foreign_keys = ON")
+        self._conn.execute("PRAGMA journal_mode = WAL")
+        self._conn.execute("PRAGMA synchronous = FULL")
+
+    # ---------- setup ----------
 
     def load(self) -> None:
+        """Create the tables, then import economy.json once if there is one."""
         with self._lock:
-            if os.path.exists(self.path):
-                with open(self.path, encoding="utf-8") as f:
-                    self.data = json.load(f)
+            self._conn.executescript(SCHEMA)
+            if self.legacy_json:
+                self._migrate_json(self.legacy_json)
 
-    def save(self) -> None:
-        # Write to a temp file, then swap it in, so a crash mid-save can't corrupt the real file.
+    def close(self) -> None:
         with self._lock:
-            temp_path = self.path + ".tmp"
-            with open(temp_path, "w", encoding="utf-8") as f:
-                json.dump(self.data, f, indent=2)
-            os.replace(temp_path, self.path)
+            self._conn.close()
 
-    def _user(self, user_id: int) -> dict:
-        """Get a user's record, creating it with STARTING_BALANCE if needed.
+    @contextmanager
+    def _tx(self):
+        """Run a block in one transaction: commit on success, roll back on any error.
 
-        Keys: wallet, bank, cooldowns (dict), inventory (dict).
+        Nested use joins the outer transaction.
         """
-        user_id_str = str(user_id)
-        if user_id_str not in self.data["users"]:
-            self.data["users"][user_id_str] = {
-                "wallet": STARTING_BALANCE,
-                "bank": 0,
-                "cooldowns": {},
-                "inventory": {},
-            }
-        return self.data["users"][user_id_str]
+        with self._lock:
+            if self._depth:
+                self._depth += 1
+                try:
+                    yield self._conn
+                finally:
+                    self._depth -= 1
+                return
+            self._conn.execute("BEGIN IMMEDIATE")
+            self._depth = 1
+            try:
+                yield self._conn
+            except BaseException:
+                self._conn.execute("ROLLBACK")
+                raise
+            else:
+                self._conn.execute("COMMIT")
+            finally:
+                self._depth = 0
+
+    # ---------- one-time JSON migration ----------
+
+    def _migrate_json(self, json_path: str) -> None:
+        if not os.path.exists(json_path):
+            return  # new install: start with an empty database
+        done = self._conn.execute(
+            "SELECT 1 FROM meta WHERE key = ?", (MIGRATION_KEY,)
+        ).fetchone()
+        if done:
+            return
+
+        # Read and validate everything before touching the database.
+        with open(json_path, encoding="utf-8") as f:
+            users = json.load(f).get("users", {})
+        rows = []
+        for user_id_str, record in users.items():
+            rows.append((
+                int(user_id_str),
+                int(record.get("wallet", STARTING_BALANCE)),
+                int(record.get("bank", 0)),
+                {name: float(ts) for name, ts in record.get("cooldowns", {}).items()},
+                {item: int(n) for item, n in record.get("inventory", {}).items() if int(n) > 0},
+            ))
+
+        # One transaction: either every user is imported (and marked done) or nothing is.
+        with self._tx() as conn:
+            for user_id, wallet, bank, cooldowns, inventory in rows:
+                conn.execute(
+                    "INSERT INTO users (user_id, wallet, bank) VALUES (?, ?, ?)",
+                    (user_id, wallet, bank),
+                )
+                conn.executemany(
+                    "INSERT INTO cooldowns (user_id, name, last_used) VALUES (?, ?, ?)",
+                    [(user_id, name, ts) for name, ts in cooldowns.items()],
+                )
+                conn.executemany(
+                    "INSERT INTO inventory (user_id, item, count) VALUES (?, ?, ?)",
+                    [(user_id, item, n) for item, n in inventory.items()],
+                )
+            conn.execute(
+                "INSERT INTO meta (key, value) VALUES (?, ?)",
+                (MIGRATION_KEY, str(time.time())),
+            )
+        log.info("Imported %d users from %s into %s", len(rows), json_path, self.path)
+
+    # ---------- helpers ----------
+
+    def _ensure_user(self, user_id: int) -> None:
+        """Create the user with STARTING_BALANCE if they don't exist yet."""
+        self._conn.execute(
+            "INSERT OR IGNORE INTO users (user_id, wallet, bank) VALUES (?, ?, 0)",
+            (user_id, STARTING_BALANCE),
+        )
+
+    def _wallet_bank(self, user_id: int) -> tuple[int, int]:
+        self._ensure_user(user_id)
+        row = self._conn.execute(
+            "SELECT wallet, bank FROM users WHERE user_id = ?", (user_id,)
+        ).fetchone()
+        return row[0], row[1]
 
     # ---------- money ----------
 
     def get_balance(self, user_id: int) -> tuple[int, int]:
         """Return (wallet, bank)."""
-        with self._lock:
-            user = self._user(user_id)
-            return user["wallet"], user["bank"]
+        with self._tx():
+            return self._wallet_bank(user_id)
 
     def add_wallet(self, user_id: int, amount: int) -> None:
-        with self._lock:
-            user = self._user(user_id)
-            user["wallet"] = max(0, user["wallet"] + amount)  # no negative balances
-            self.save()
+        with self._tx() as conn:
+            self._ensure_user(user_id)
+            conn.execute(  # MAX(0, ...): no negative balances
+                "UPDATE users SET wallet = MAX(0, wallet + ?) WHERE user_id = ?",
+                (amount, user_id),
+            )
 
     def add_bank(self, user_id: int, amount: int) -> None:
-        with self._lock:
-            user = self._user(user_id)
-            user["bank"] = max(0, user["bank"] + amount)  # no negative balances
-            self.save()
+        with self._tx() as conn:
+            self._ensure_user(user_id)
+            conn.execute(
+                "UPDATE users SET bank = MAX(0, bank + ?) WHERE user_id = ?",
+                (amount, user_id),
+            )
 
     def remove_wallet(self, user_id: int, amount: int) -> bool:
         """Take money from a wallet. Return False (change nothing) if they can't afford it."""
-        with self._lock:
-            user = self._user(user_id)
-            if user["wallet"] < amount:
+        with self._tx() as conn:
+            wallet, _ = self._wallet_bank(user_id)
+            if wallet < amount:
                 return False
-            user["wallet"] -= amount
-            self.save()
+            conn.execute(
+                "UPDATE users SET wallet = wallet - ? WHERE user_id = ?", (amount, user_id)
+            )
             return True
 
     def transfer(self, sender_id: int, receiver_id: int, amount: int) -> bool:
         """Move money between wallets. Return False if the sender can't afford it."""
         if amount <= 0 or sender_id == receiver_id:
             return False
-        with self._lock:
+        with self._tx():  # debit and credit commit together or not at all
             if not self.remove_wallet(sender_id, amount):
                 return False
             self.add_wallet(receiver_id, amount)
             return True
 
     def deposit(self, user_id: int, amount: int) -> bool:
-        with self._lock:
-            user = self._user(user_id)
-            if user["wallet"] < amount:
+        with self._tx() as conn:
+            wallet, _ = self._wallet_bank(user_id)
+            if wallet < amount:
                 return False
-            user["wallet"] -= amount
-            user["bank"] += amount
-            self.save()
+            conn.execute(
+                "UPDATE users SET wallet = wallet - ?, bank = bank + ? WHERE user_id = ?",
+                (amount, amount, user_id),
+            )
             return True
 
     def withdraw(self, user_id: int, amount: int) -> bool:
-        with self._lock:
-            user = self._user(user_id)
-            if user["bank"] < amount:
+        with self._tx() as conn:
+            _, bank = self._wallet_bank(user_id)
+            if bank < amount:
                 return False
-            user["bank"] -= amount
-            user["wallet"] += amount
-            self.save()
+            conn.execute(
+                "UPDATE users SET bank = bank - ?, wallet = wallet + ? WHERE user_id = ?",
+                (amount, amount, user_id),
+            )
             return True
 
     def leaderboard(self, limit: int = 10) -> list[tuple[int, int, int]]:
-        """Return [(user_id, net_worth, trophies), ...] ranked by net worth + 100k per trophy."""
+        """Return [(user_id, net_worth, trophies), ...] ranked by net worth + a huge bonus per trophy."""
+        # Rank by net_worth + (trophies * 100,000,000), keeping actual net_worth intact for display.
         with self._lock:
-            users = self.data["users"]
-            board = [
-                (
-                    int(user_id_str),
-                    record["wallet"] + record["bank"],
-                    record.get("inventory", {}).get("trophy", 0),
-                )
-                for user_id_str, record in users.items()
-            ]
-        # Rank by net_worth + (trophies * 100,000), keeping actual net_worth intact for display
-        board.sort(key=lambda x: x[1] + (x[2] * 100_000_000), reverse=True)
-        return board[:limit]
+            rows = self._conn.execute(
+                """
+                SELECT u.user_id,
+                       u.wallet + u.bank AS net_worth,
+                       COALESCE(i.count, 0) AS trophies
+                FROM users u
+                LEFT JOIN inventory i ON i.user_id = u.user_id AND i.item = 'trophy'
+                ORDER BY net_worth + trophies * 100000000 DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [(r[0], r[1], r[2]) for r in rows]
 
     # ---------- cooldowns ----------
 
     def cooldown_remaining(self, user_id: int, name: str, seconds: int) -> float:
         """Seconds left before `name` can be used again (0 if ready)."""
-        with self._lock:
-            user = self._user(user_id)
-            last_used = user["cooldowns"].get(name, 0)
-        remaining = (last_used + seconds) - time.time()
-        return max(0, remaining)
+        with self._tx() as conn:
+            self._ensure_user(user_id)
+            row = conn.execute(
+                "SELECT last_used FROM cooldowns WHERE user_id = ? AND name = ?",
+                (user_id, name),
+            ).fetchone()
+        last_used = row[0] if row else 0
+        return max(0, (last_used + seconds) - time.time())
 
     def set_cooldown(self, user_id: int, name: str) -> None:
-        with self._lock:
-            user = self._user(user_id)
-            user["cooldowns"][name] = time.time()
-            self.save()
+        with self._tx() as conn:
+            self._ensure_user(user_id)
+            conn.execute(
+                "INSERT INTO cooldowns (user_id, name, last_used) VALUES (?, ?, ?) "
+                "ON CONFLICT (user_id, name) DO UPDATE SET last_used = excluded.last_used",
+                (user_id, name, time.time()),
+            )
 
     def try_start_cooldown(self, user_id: int, name: str, seconds: int) -> float:
         """Start the cooldown if `name` is ready. Return 0 if started, else seconds left.
 
-        Checks and sets under one lock hold, so two uses at once can't both pass.
+        Checks and sets in one transaction, so two uses at once can't both pass.
         """
-        with self._lock:
+        with self._tx():
             remaining = self.cooldown_remaining(user_id, name, seconds)
             if remaining <= 0:
                 self.set_cooldown(user_id, name)
@@ -164,10 +284,13 @@ class Database:
     # ---------- inventory ----------
 
     def add_item(self, user_id: int, item_id: str, quantity: int = 1) -> None:
-        with self._lock:
-            user = self._user(user_id)
-            user["inventory"][item_id] = user["inventory"].get(item_id, 0) + quantity
-            self.save()
+        with self._tx() as conn:
+            self._ensure_user(user_id)
+            conn.execute(
+                "INSERT INTO inventory (user_id, item, count) VALUES (?, ?, ?) "
+                "ON CONFLICT (user_id, item) DO UPDATE SET count = count + excluded.count",
+                (user_id, item_id, quantity),
+            )
 
     def buy_item(self, user_id: int, item_id: str, quantity: int = 1) -> bool:
         """Buy an item from the shop. Return False if invalid or unaffordable."""
@@ -176,7 +299,7 @@ class Database:
         item = SHOP_ITEMS.get(item_id)
         if item is None:
             return False
-        with self._lock:
+        with self._tx():  # paying and receiving the item commit together or not at all
             if not self.remove_wallet(user_id, item["price"] * quantity):
                 return False
             self.add_item(user_id, item_id, quantity)
@@ -184,42 +307,57 @@ class Database:
 
     def remove_item(self, user_id: int, item_id: str, quantity: int = 1) -> bool:
         """Take items out of an inventory. Return False if they don't have enough."""
-        with self._lock:
-            user = self._user(user_id)
-            count = user["inventory"].get(item_id, 0)
+        with self._tx() as conn:
+            self._ensure_user(user_id)
+            row = conn.execute(
+                "SELECT count FROM inventory WHERE user_id = ? AND item = ?",
+                (user_id, item_id),
+            ).fetchone()
+            count = row[0] if row else 0
             if count < quantity:
                 return False
             if count == quantity:
-                del user["inventory"][item_id]
+                conn.execute(
+                    "DELETE FROM inventory WHERE user_id = ? AND item = ?", (user_id, item_id)
+                )
             else:
-                user["inventory"][item_id] = count - quantity
-            self.save()
+                conn.execute(
+                    "UPDATE inventory SET count = ? WHERE user_id = ? AND item = ?",
+                    (count - quantity, user_id, item_id),
+                )
             return True
 
     def get_item_count(self, user_id: int, item_id: str) -> int:
-        with self._lock:
-            return self._user(user_id)["inventory"].get(item_id, 0)
+        with self._tx() as conn:
+            self._ensure_user(user_id)
+            row = conn.execute(
+                "SELECT count FROM inventory WHERE user_id = ? AND item = ?",
+                (user_id, item_id),
+            ).fetchone()
+            return row[0] if row else 0
 
     def get_inventory(self, user_id: int) -> list[tuple[str, int]]:
         """Return [(item_id, count), ...] in the order items were obtained."""
-        with self._lock:
-            return list(self._user(user_id)["inventory"].items())
+        with self._tx() as conn:
+            self._ensure_user(user_id)
+            rows = conn.execute(
+                "SELECT item, count FROM inventory WHERE user_id = ? ORDER BY rowid",
+                (user_id,),
+            ).fetchall()
+            return [(r[0], r[1]) for r in rows]
 
     def get_earn_bonus_items(self, user_id: int) -> list[dict]:
         """Return owned items that boost earnings, with effective stack count."""
-        with self._lock:
-            user = self._user(user_id)
-            result = []
-            for item_id, count in user["inventory"].items():
-                item = SHOP_ITEMS.get(item_id)
-                if count > 0 and item and item.get("earn_bonus"):
-                    effective_count = 1 if item.get("unique") else count
-                    result.append({**item, "count": effective_count})
-            return result
+        result = []
+        for item_id, count in self.get_inventory(user_id):
+            item = SHOP_ITEMS.get(item_id)
+            if count > 0 and item and item.get("earn_bonus"):
+                effective_count = 1 if item.get("unique") else count
+                result.append({**item, "count": effective_count})
+        return result
 
     def reset_user(self, user_id: int) -> None:
         """Wipe someone's dollars, items and cooldowns, back to a fresh account."""
-        with self._lock:
-            self.data["users"].pop(str(user_id), None)
-            self._user(user_id)
-            self.save()
+        with self._tx() as conn:
+            conn.execute("DELETE FROM users WHERE user_id = ?", (user_id,))  # cascades
+            self._ensure_user(user_id)
