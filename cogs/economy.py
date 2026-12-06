@@ -190,14 +190,20 @@ class Economy(commands.Cog):
     async def leaderboard(self, interaction: discord.Interaction):
         await interaction.response.defer(thinking=True)
         leaderboard = await asyncio.to_thread(self.db.leaderboard)
-        embed = discord.Embed(title="💰 Leaderboard", color=discord.Color.gold())
+        server_name = f"{interaction.guild.name} " if interaction.guild else ""
+        embed = discord.Embed(
+            title=f"💰 {server_name}Leaderboard", color=discord.Color.gold()
+        )
+        medals = ["🥇", "🥈", "🥉"]
         for i, (user_id, net_worth, trophies) in enumerate(leaderboard):
+            rank = i + 1
+            prefix = medals[i] if i < len(medals) else f"`{rank:>2}`"
             user = self.bot.get_user(user_id) or await self.bot.fetch_user(
                 user_id
             )
             trophy_text = f" | 🏆 x{trophies}" if trophies > 0 else ""
             embed.add_field(
-                name=f"{i+1}. {user.name}",
+                name=f"{prefix} {user.name}",
                 value=f"Net worth: {fmt(net_worth)}{trophy_text}",
                 inline=False,
             )
