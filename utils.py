@@ -91,10 +91,21 @@ async def check_cooldown(
         db.cooldown_remaining, interaction.user.id, name, seconds
     )
     if remaining > 0:
-        msg = cooldown_message(name, remaining)
-        if interaction.response.is_done():
-            await interaction.followup.send(msg, ephemeral=True)
-        else:
-            await interaction.response.send_message(msg, ephemeral=True)
+        await send_private(interaction, cooldown_message(name, remaining))
         return True
     return False
+
+
+async def send_private(interaction: discord.Interaction, msg: str) -> None:
+    """Reply so only the user who ran the command sees it, even after a defer."""
+    if not interaction.response.is_done():
+        await interaction.response.send_message(msg, ephemeral=True)
+        return
+    # The first followup inherits the defer's visibility, so a public defer
+    # makes ephemeral=True ignored. Delete the placeholder; the next followup
+    # is then a new message and stays private.
+    try:
+        await interaction.delete_original_response()
+    except discord.HTTPException:
+        pass
+    await interaction.followup.send(msg, ephemeral=True)

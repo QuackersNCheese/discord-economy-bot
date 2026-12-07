@@ -15,6 +15,7 @@ from utils import (
     cooldown_message,
     fmt,
     parse_amount,
+    send_private,
 )
 
 # A whole message of "<><", optionally followed by one member mention
@@ -203,8 +204,9 @@ class Economy(commands.Cog):
         target = member or user
         refusal = await self._claim_fishing(user, target)
         if refusal:
-            msg = await interaction.followup.send(refusal, wait=True)
-            await msg.delete(delay=5.0)
+            # The defer above is public (it must run first for slow disks), so
+            # send_private drops that placeholder to keep the refusal private
+            await send_private(interaction, refusal)
             return
         await interaction.followup.send(await self._do_fish(user, target))
 
