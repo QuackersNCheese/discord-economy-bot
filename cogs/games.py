@@ -183,13 +183,13 @@ class Games(commands.Cog):
         description="Answer a multiple-choice question to win coins."
     )
     async def trivia(self, interaction: discord.Interaction):
+        # Acknowledge Discord immediately before any disk I/O
+        await interaction.response.defer()
+
         if await check_cooldown(
             self.db, interaction, "trivia", config.TRIVIA_COOLDOWN
         ):
             return
-
-        # Defer immediately after cooldown check so question prep & DB writes can't time out
-        await interaction.response.defer()
 
         question, correct, wrongs = self._next_question(interaction.user.id)
         options = [correct, *wrongs]
