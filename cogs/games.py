@@ -165,11 +165,80 @@ class TriviaView(discord.ui.View):
                 pass
 
 
+BUBBLE_COLUMNS = 3
+
+
+def _render_bubblewrap(popped: int, done: bool = False, header: str | None = None):
+    """Build (content, view) for a sheet from its popped bitmask."""
+    rows = []
+    for r in range(config.BUBBLEWRAP_SIZE // BUBBLE_COLUMNS):
+        cells = []
+        for c in range(BUBBLE_COLUMNS):
+            i = r * BUBBLE_COLUMNS + c
+            cells.append("💥" if popped >> i & 1 else "||🫧||")
+        rows.append(" ".join(cells))
+    lines = [header] if header else []
+    lines.append("\n".join(rows))
+    if done:
+        lines.append(
+            f"🎉 Full sheet! You earned {fmt(config.BUBBLEWRAP_REWARD)}."
+        )
+    return "\n".join(lines), BubbleView(popped)
+
+
+class BubbleButton(discord.ui.Button):
+    def __init__(self, index: int, popped: bool = False):
+        super().__init__(
+            label="pop" if popped else "\u200b",
+            emoji=None if popped else "🫧",
+            style=discord.ButtonStyle.secondary if popped else discord.ButtonStyle.primary,
+            disabled=popped,
+            custom_id=f"bubblewrap:{index}",
+            row=index // BUBBLE_COLUMNS,
+        )
+        self.index = index
+
+    async def callback(self, interaction: discord.Interaction):
+        db = interaction.client.db
+        result = await asyncio.to_thread(
+            db.pop_bubble, interaction.message.id, interaction.user.id, self.index
+        )
+        if result is None:
+            await interaction.response.send_message(
+                "This isn't your bubble wrap! Run `/bubblewrap` to get your own.",
+                ephemeral=True,
+            )
+            return
+        popped, completed = result
+        done = popped == (1 << config.BUBBLEWRAP_SIZE) - 1
+        content, view = _render_bubblewrap(
+            popped,
+            done=done,
+            header=None if done else "**pop**",
+        )
+        if done and not completed:
+            content = content.split("\n🎉")[0] + "\n✅ This sheet was already paid out."
+        await interaction.response.edit_message(content=content, view=view)
+
+
+class BubbleView(discord.ui.View):
+    """3x3 grid of buttons. Persistent (no timeout): state lives in the database."""
+
+    def __init__(self, popped: int = 0):
+        super().__init__(timeout=None)
+        for i in range(config.BUBBLEWRAP_SIZE):
+            self.add_item(BubbleButton(i, popped=bool(popped >> i & 1)))
+
+
 class Games(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self.db = bot.db
         self._user_pools: dict[int, list[tuple[str, str, list[str]]]] = {}
+
+    async def cog_load(self):
+        # Register the persistent view so buttons keep working after a restart.
+        self.bot.add_view(BubbleView())
 
     def _next_question(self, user_id: int) -> tuple[str, str, list[str]]:
         pool = self._user_pools.get(user_id)
@@ -221,6 +290,17 @@ class Games(commands.Cog):
             self.db.set_cooldown, interaction.user.id, "trivia"
         )
         view.countdown_task = asyncio.create_task(view.countdown())
+
+    @app_commands.command(
+        description="Pop all 9 bubbles on a sheet of bubble wrap to win coins."
+    )
+    async def bubblewrap(self, interaction: discord.Interaction):
+        content, view = _render_bubblewrap(0)
+        await interaction.response.send_message(content, view=view)
+        message = await interaction.original_response()
+        await asyncio.to_thread(
+            self.db.create_bubblewrap, message.id, interaction.user.id
+        )
 
 
 # TODO: /rps <rock|paper|scissors>     - beat the bot for RPS_REWARD

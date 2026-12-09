@@ -64,6 +64,10 @@ BANK_INTEREST_CAP = 1_000
 
 # Trivia: answer with buttons, no betting
 TRIVIA_REWARD = 100
+
+# Bubble wrap: a 3x3 sheet of buttons, popping all 9 pays once
+BUBBLEWRAP_REWARD = 100
+BUBBLEWRAP_SIZE = 9
 TRIVIA_COOLDOWN = 2 * 60
 TRIVIA_TIMEOUT = 20  # seconds to answer
 TRIVIA_WARN_YELLOW = 8  # seconds left when the embed bar turns yellow

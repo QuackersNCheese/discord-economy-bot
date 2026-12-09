@@ -8,7 +8,7 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 
 - 💰 **Wallet and bank:** money in the bank earns interest every day
 - 📅 **Earning:** daily rewards, hourly jobs and fishing, each with its own cooldown
-- 🧠 **Mini-games:** trivia with clickable buttons. You earn coins for playing.
+- 🧠 **Mini-games:** trivia and bubble wrap with clickable buttons. You earn coins for playing.
 - 🛒 **Shop and inventory:** items that actually do things (fishing rods unlock `/fish`, while a laptop and professional advantages boost your earnings)
 - 🏆 **Leaderboard** by net worth and trophy ownership
 - ⚙️ **Everything tunable** from one `config.py` file
@@ -34,6 +34,7 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 | Command | What it does |
 |---------|--------------|
 | `/trivia` | Answer a multiple-choice question with buttons to win 100 coins |
+| `/bubblewrap` | Pop all 9 bubbles on a 3x3 sheet to win 100 coins |
 
 ### Shop
 
@@ -157,7 +158,7 @@ discord-economy-bot/
 ├── README.md           # This file
 ├── cogs/
 |   ├── economy.py      # balance, daily, work, fish, pay, bank, leaderboard
-|   ├── games.py        # trivia (buttons)
+|   ├── games.py        # trivia, bubble wrap (buttons)
 |   ├── shop.py         # shop, buy, inventory
 |   └── admin.py        # addmoney, resetuser
 └── data /
