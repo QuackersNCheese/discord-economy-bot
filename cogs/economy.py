@@ -281,19 +281,22 @@ class Economy(commands.Cog):
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
-    async def _best_rod(self, user_id: int) -> str | None:
-        """Return the item id of the best fishing rod `user_id` owns, if any."""
+    async def _best_gear(self, user_id: int, key: str) -> str | None:
+        """Return the owned item id with the highest `key` bonus, if any.
+
+        `key` is "fish_bonus" (rods), "bait_bonus" or "lure_bonus".
+        """
         inventory = await asyncio.to_thread(self.db.get_inventory, user_id)
-        owned_rods = [
+        owned = [
             item_id
             for item_id, count in inventory
-            if count > 0 and "fish_bonus" in config.SHOP_ITEMS.get(item_id, {})
+            if count > 0 and key in config.SHOP_ITEMS.get(item_id, {})
         ]
-        return max(
-            owned_rods,
-            key=lambda i: config.SHOP_ITEMS[i]["fish_bonus"],
-            default=None,
-        )
+        return max(owned, key=lambda i: config.SHOP_ITEMS[i][key], default=None)
+
+    async def _best_rod(self, user_id: int) -> str | None:
+        """Return the item id of the best fishing rod `user_id` owns, if any."""
+        return await self._best_gear(user_id, "fish_bonus")
 
     async def _claim_fishing(
         self, fisher: discord.Member, target: discord.Member
@@ -323,12 +326,18 @@ class Economy(commands.Cog):
         """
         rod_id = await self._best_rod(fisher.id) or "fishing_rod"
         rod = config.SHOP_ITEMS[rod_id]
+        gear = []
+        for key in ("bait_bonus", "lure_bonus"):
+            gear_id = await self._best_gear(fisher.id, key)
+            if gear_id:
+                item = config.SHOP_ITEMS[gear_id]
+                gear.append((item, item[key]))
         name, value, _ = random.choices(
             config.FISH, weights=[f[2] for f in config.FISH]
         )[0]
         if value:
             value, bonus = await asyncio.to_thread(
-                apply_earn_bonus, self.db, fisher.id, value, rod
+                apply_earn_bonus, self.db, fisher.id, value, rod, gear
             )
             await asyncio.to_thread(self.db.add_wallet, target.id, value)
             if target.id == fisher.id:
