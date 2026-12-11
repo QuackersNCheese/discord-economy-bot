@@ -5,6 +5,7 @@ Tables:
   cooldowns(user_id, name, last_used)
   inventory(user_id, item, count)   -- rows come back in the order items were obtained
   meta(key, value)                  -- remembers that economy.json was already imported
+  bubblewrap(message_id, user_id, popped, paid)  -- /bubblewrap sheets (popped = 9-bit mask)
 
 Every public method runs in one transaction, so multi-step changes (transfer, buy_item)
 are saved together or not at all. Methods are called through asyncio.to_thread, so the
@@ -21,7 +22,7 @@ import threading
 import time
 from contextlib import contextmanager
 
-from config import SHOP_ITEMS, STARTING_BALANCE
+from config import BUBBLEWRAP_REWARD, BUBBLEWRAP_SIZE, SHOP_ITEMS, STARTING_BALANCE
 
 log = logging.getLogger("economy")
 
@@ -46,6 +47,12 @@ CREATE TABLE IF NOT EXISTS inventory (
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS bubblewrap (
+    message_id INTEGER PRIMARY KEY,   -- the message the grid was sent in
+    user_id    INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    popped     INTEGER NOT NULL DEFAULT 0,  -- 9-bit mask, bit i = square i popped
+    paid       INTEGER NOT NULL DEFAULT 0 CHECK (paid IN (0, 1))
 );
 """
 
@@ -355,6 +362,61 @@ class Database:
                 effective_count = 1 if item.get("unique") else count
                 result.append({**item, "count": effective_count})
         return result
+
+    # ---------- bubble wrap ----------
+
+    def create_bubblewrap(self, message_id: int, user_id: int) -> None:
+        """Record a new, unpopped sheet that was sent in `message_id`."""
+        with self._tx() as conn:
+            self._ensure_user(user_id)
+            conn.execute(
+                "INSERT OR IGNORE INTO bubblewrap (message_id, user_id) VALUES (?, ?)",
+                (message_id, user_id),
+            )
+
+    def get_bubblewrap(self, message_id: int) -> tuple[int, int] | None:
+        """Return (owner_id, popped_mask) for a sheet, or None if unknown."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT user_id, popped FROM bubblewrap WHERE message_id = ?", (message_id,)
+            ).fetchone()
+        return (row[0], row[1]) if row else None
+
+    def pop_bubble(self, message_id: int, user_id: int, index: int) -> tuple[int, bool] | None:
+        """Pop square `index` and pay out if that finishes the sheet.
+
+        Return None if the sheet is unknown or belongs to someone else, otherwise
+        (popped_mask, just_completed). Popping an already-popped square changes nothing.
+        The bit check and the paid = 0 guard make each square pop once and the reward
+        pay once, even with simultaneous clicks or a restart.
+        """
+        if not 0 <= index < BUBBLEWRAP_SIZE:
+            return None
+        full = (1 << BUBBLEWRAP_SIZE) - 1
+        with self._tx() as conn:
+            row = conn.execute(
+                "SELECT user_id FROM bubblewrap WHERE message_id = ?", (message_id,)
+            ).fetchone()
+            if row is None or row[0] != user_id:
+                return None
+            conn.execute(
+                "UPDATE bubblewrap SET popped = popped | (1 << ?) "
+                "WHERE message_id = ? AND (popped & (1 << ?)) = 0",
+                (index, message_id, index),
+            )
+            popped, paid = conn.execute(
+                "SELECT popped, paid FROM bubblewrap WHERE message_id = ?", (message_id,)
+            ).fetchone()
+            completed = False
+            if popped == full and not paid:
+                cur = conn.execute(
+                    "UPDATE bubblewrap SET paid = 1 WHERE message_id = ? AND paid = 0",
+                    (message_id,),
+                )
+                if cur.rowcount:
+                    self.add_wallet(user_id, BUBBLEWRAP_REWARD)
+                    completed = True
+            return popped, completed
 
     def reset_user(self, user_id: int) -> None:
         """Wipe someone's dollars, items and cooldowns, back to a fresh account."""
