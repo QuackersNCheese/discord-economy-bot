@@ -48,6 +48,16 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 | 🎣 Fishing Rod | 750 | Unlocks `/fish`, for yourself or another member; can break |
 | 🪝 Carbon Fiber Rod | 25,000 | Unlocks `/fish`; fish sell for 25% more; never breaks |
 | 🔱 Master Angler Rod | 50,000 | Unlocks `/fish`; fish sell for 50% more; never breaks |
+| 🪱 Worm | 1,000 | Fish sell for 10% more; permanent |
+| 🐟 Minnow | 2,500 | Fish sell for 25% more; permanent |
+| 🦐 Shrimp | 5,000 | Fish sell for 50% more; permanent |
+| 🦑 Glow Squid | 12,500 | Fish sell for 100% more; permanent |
+| 🥓 Golden Roe | 25,000 | Fish sell for 250% more; permanent |
+| 🪀 Rubber Jig | 1,000 | Fish sell for 10% more; permanent |
+| 🌀 Spinner | 2,500 | Fish sell for 25% more; permanent |
+| 🎯 Crankbait | 5,000 | Fish sell for 50% more; permanent |
+| 🥄 Golden Spoon | 12,500 | Fish sell for 100% more; permanent |
+| 🛸 Mythic Fly | 25,000 | Fish sell for 250% more; permanent |
 | 💻 Laptop | 1,500 | Earnings pay 50% more |
 | 👔 Professional Wardrobe | 2,500 | Earnings pay 10% more |
 | 🚕 Driver | 5,000 | Earnings pay 20% more |
@@ -63,6 +73,8 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 The 💻 Laptop and all charms increase direct command rewards: `/work`, the `/daily` per diem, and `/fish` sale values. Bonuses are additive and each item type only counts once except the trophy. Laptops and professional advantages are unique, so buying a second copy is blocked. Bank interest is not boosted.
 
 Fishing rod bonuses apply only to `/fish` sale values and add to the earning bonuses. Only your best rod counts. Carbon Fiber and Master Angler Rods are limited to one each.
+
+Bait (🪱 Worm to 🥓 Golden Roe) and lures (🪀 Rubber Jig to 🛸 Mythic Fly) are permanent, one-time purchases that also boost only `/fish` sale values. Only your best bait and your best lure count, and they stack with rods, charms and trophies. They don't unlock `/fish`; you still need a rod.
 
 ### Admin
 
@@ -139,7 +151,7 @@ Player data is saved to `economy.db` (SQLite), which is created automatically on
 
 ## Customizing
 
-All the numbers live in [`config.py`](config.py): the currency emoji, starting balance, rewards, cooldowns, bank interest, fish, trivia questions and shop items. Add an item to `SHOP_ITEMS` and it appears in `/shop` and `/buy` automatically. Set `earn_bonus` on an item to make it boost command earnings, `fish_bonus` to make it a fishing rod (add `unbreakable: True` so it never snaps), and `unique: True` to limit players to one copy. Add a question to `TRIVIA_QUESTIONS` and it's in the game.
+All the numbers live in [`config.py`](config.py): the currency emoji, starting balance, rewards, cooldowns, bank interest, fish, trivia questions and shop items. Add an item to `SHOP_ITEMS` and it appears in `/shop` and `/buy` automatically. Set `earn_bonus` on an item to make it boost command earnings, `fish_bonus` to make it a fishing rod (add `unbreakable: True` so it never snaps), `bait_bonus` or `lure_bonus` for permanent fishing bait and lures, and `unique: True` to limit players to one copy. Add a question to `TRIVIA_QUESTIONS` and it's in the game.
 
 ## Project structure
 

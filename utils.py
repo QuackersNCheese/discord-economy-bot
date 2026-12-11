@@ -41,18 +41,24 @@ def parse_amount(text: str, available: int) -> int | None:
 
 
 def apply_earn_bonus(
-    db, user_id: int, amount: int, rod: dict | None = None
+    db,
+    user_id: int,
+    amount: int,
+    rod: dict | None = None,
+    gear: list[tuple[dict, float]] = (),
 ) -> tuple[int, str]:
     """Apply owned item bonuses (scaled by stack count) to a command reward.
 
     `rod` is the fishing rod used for a catch; its fish_bonus is added on top.
+    `gear` is [(item, bonus), ...] for the best bait and lure, also added on top.
     """
     items = db.get_earn_bonus_items(user_id)
     rod_bonus = rod["fish_bonus"] if rod else 0
-    if not (items or rod_bonus) or amount <= 0:
+    gear_bonus = sum(bonus for _, bonus in gear)
+    if not (items or rod_bonus or gear_bonus) or amount <= 0:
         return amount, ""
 
-    total = sum(item["earn_bonus"] * item["count"] for item in items) + rod_bonus
+    total = sum(item["earn_bonus"] * item["count"] for item in items) + rod_bonus + gear_bonus
     boosted = round(amount * (1 + total))
 
     parts = []
@@ -63,6 +69,9 @@ def apply_earn_bonus(
         parts.append(f"{label} +{item_bonus}%")
     if rod_bonus:
         parts.append(f"{rod['emoji']} {rod['name']} +{round(rod_bonus * 100)}%")
+
+    for item, bonus in gear:
+        parts.append(f"{item['emoji']} {item['name']} +{round(bonus * 100)}%")
 
     return (
         boosted,
