@@ -24,6 +24,7 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 | `/work` | Earn 50–200 coins once an hour (a 💻 Laptop and charms pay more) |
 | `/fish [member]` | Catch something to sell, for yourself or another member who gets the money (needs a fishing rod; your best one is used automatically; the basic 🎣 Fishing Rod can break; rods and charms boost the sale value; bots can't be fished for) |
 | `<>< [@member]` | Send as a normal message to fish the same way as `/fish [member]`, with the same cooldown; the bot answers with a reply |
+| `>ft` | Send as a normal message to see the time left on `/fish`, `/work` and `/daily` at once; checking doesn't start or reset any cooldown |
 | `/pay <member> <amount>` | Send coins to someone |
 | `/deposit <amount>` | Move coins into the bank to earn interest: a number, `half` or `all` |
 | `/withdraw <amount>` | Move coins back to your wallet |
