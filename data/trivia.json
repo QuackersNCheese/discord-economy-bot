@@ -9720,7 +9720,7 @@
     ]
   },
   {
-    "question": "What is the time complexity of the dynamic programming solution?",
+    "question": "What is the optimal time complexity of counting strictly increasing subarrays?",
     "correct": "O(n)",
     "wrong": [
       "O(n log n)",
@@ -14711,7 +14711,7 @@
     "wrong": [
       "FIFO",
       "LILO",
-      "FILO"
+      "FIDO"
     ]
   },
   {
@@ -14719,7 +14719,7 @@
     "correct": "FIFO",
     "wrong": [
       "LIFO",
-      "LILO",
+      "LIDO",
       "FILO"
     ]
   },
@@ -22401,7 +22401,7 @@
     ]
   },
   {
-    "question": "When do you pop an index from the stack during iteration?",
+    "question": "When do you pop an index from the monotonic stack during iteration?",
     "correct": "When current cost is less than or equal to top of stack",
     "wrong": [
       "When stack is empty",
@@ -27855,7 +27855,7 @@
     ]
   },
   {
-    "question": "How many passes through the price array are needed for the optimal solution?",
+    "question": "How many passes through a price array find the optimal buy-sell profit?",
     "correct": "One",
     "wrong": [
       "Two",
@@ -30285,7 +30285,7 @@
     ]
   },
   {
-    "question": "What is the space complexity of the bonuses array in the optimal solution?",
+    "question": "Space complexity to track per-employee bonuses in a two-pass greedy array?",
     "correct": "O(N)",
     "wrong": [
       "O(1)",
@@ -45189,7 +45189,7 @@
     ]
   },
   {
-    "question": "What happens if any part of a town touches the grid border?",
+    "question": "In 'Number of Protected Towns', what if a town touches the grid border?",
     "correct": "It is not protected",
     "wrong": [
       "It is protected automatically",
@@ -51768,7 +51768,7 @@
     ]
   },
   {
-    "question": "What does the function return after removing duplicates in place?",
+    "question": "What does the function return after removing duplicates in sorted list?",
     "correct": "New length of the list",
     "wrong": [
       "The modified list itself",
