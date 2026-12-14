@@ -55,7 +55,7 @@ class Economy(commands.Cog):
     # /daily - DAILY_AMOUNT, 24h cooldown, plus bank interest (BANK_INTEREST_RATE)
     @app_commands.command(description="Claim your per diem.")
     async def daily(self, interaction: discord.Interaction):
-        if await check_cooldown(self.db, interaction, "daily", 24 * 60 * 60):
+        if await check_cooldown(self.db, interaction, "daily", config.DAILY_COOLDOWN):
             return
 
         await interaction.response.defer(thinking=True)
@@ -277,6 +277,49 @@ class Economy(commands.Cog):
         result = await self._do_fish(message.author, target)
         await message.reply(
             result,
+            mention_author=False,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+
+    # >ft - show the /fish, /work and /daily cooldowns without starting any
+    @commands.Cog.listener("on_message")
+    async def cooldown_overview(self, message: discord.Message):
+        if message.author.bot or message.guild is None:
+            return
+        if message.content.strip() != ">ft":
+            return
+
+        user_id = message.author.id
+        fish_left, work_left, daily_left = await asyncio.gather(
+            asyncio.to_thread(self.db.cooldown_remaining, user_id, "fish", config.FISH_COOLDOWN),
+            asyncio.to_thread(self.db.cooldown_remaining, user_id, "work", config.WORK_COOLDOWN),
+            asyncio.to_thread(self.db.cooldown_remaining, user_id, "daily", config.DAILY_COOLDOWN),
+        )
+
+        if await self._best_rod(user_id) is None:
+            fish_line = f"🎣 You need a **fishing rod**! Buy one from `/shop`, starting at {fmt(config.SHOP_ITEMS['fishing_rod']['price'])}."
+        elif fish_left > 0:
+            fish_line = cooldown_message("fish", fish_left, text_command="<><")
+        else:
+            fish_line = "✨ Good news! You can fish right now!"
+
+        work_line = (
+            cooldown_message("work", work_left)
+            if work_left > 0
+            else "✨ Good news! You can work right now!"
+        )
+        daily_line = (
+            cooldown_message("daily", daily_left)
+            if daily_left > 0
+            else "✨ Good news! You can use daily now!"
+        )
+
+        embed = discord.Embed(
+            color=discord.Color.gold(),
+            description="\n".join((fish_line, work_line, daily_line)),
+        )
+        await message.reply(
+            embed=embed,
             mention_author=False,
             allowed_mentions=discord.AllowedMentions.none(),
         )
