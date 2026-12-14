@@ -27855,7 +27855,7 @@
     ]
   },
   {
-    "question": "How many passes through a price array find the optimal buy-sell profit?",
+    "question": "In Best Time to Buy/Sell Stock, how many passes find the max profit?",
     "correct": "One",
     "wrong": [
       "Two",
