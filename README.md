@@ -9,7 +9,7 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 - 💰 **Wallet and bank:** money in the bank earns interest every day
 - 📅 **Earning:** daily rewards, hourly jobs and fishing, each with its own cooldown
 - 🧠 **Mini-games:** trivia and bubble wrap with clickable buttons. You earn coins for playing.
-- 🛒 **Shop and inventory:** items that actually do things (fishing rods unlock `/fish`, while a laptop and professional advantages boost your earnings)
+- 🛒 **Shop and inventory:** items that actually do things (fishing rods unlock `/fish`, while a laptop and professional advantages boost `/work` and `/daily`, and the trophy boosts everything)
 - 🏆 **Leaderboard** by net worth and trophy ownership
 - ⚙️ **Everything tunable** from one `config.py` file
 
@@ -22,7 +22,7 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 | `/balance` | Show your wallet, bank and net worth |
 | `/daily` | Claim 100 coins once every 24 hours, plus 2% interest on your bank (charms boost the per diem, not the interest) |
 | `/work` | Earn 50–200 coins once an hour (a 💻 Laptop and charms pay more) |
-| `/fish [member]` | Catch something to sell, for yourself or another member who gets the money (needs a fishing rod; your best one is used automatically; the basic 🎣 Fishing Rod can break; rods and charms boost the sale value; bots can't be fished for) |
+| `/fish [member]` | Catch something to sell, for yourself or another member who gets the money (needs a fishing rod; your best one is used automatically; the basic 🎣 Fishing Rod can break; rods, bait, lures and the Golden Trophy boost the sale value; the laptop and charms do not; bots can't be fished for) |
 | `<>< [@member]` | Send as a normal message to fish the same way as `/fish [member]`, with the same cooldown; the bot answers with a reply |
 | `>ft` | Send as a normal message to see the time left on `/fish`, `/work` and `/daily` at once; checking doesn't start or reset any cooldown |
 | `/pay <member> <amount>` | Send coins to someone |
@@ -72,11 +72,11 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 
 ### Earning bonuses
 
-The 💻 Laptop and all charms increase direct command rewards: `/work`, the `/daily` per diem, and `/fish` sale values. Bonuses are additive and each item type only counts once except the trophy. Laptops and professional advantages are unique, so buying a second copy is blocked. Bank interest is not boosted.
+The 💻 Laptop and all charms (up through the ✈️ Learjet) increase `/work` and the `/daily` per diem only; they do not boost `/fish`. The 🏆 Golden Trophy boosts `/work`, `/daily` and `/fish`. Bonuses are additive and each item type only counts once except the trophy. Laptops and professional advantages are unique, so buying a second copy is blocked. Bank interest is not boosted.
 
 Fishing rod bonuses apply only to `/fish` sale values and add to the earning bonuses. Only your best rod counts. Carbon Fiber and Master Angler Rods are limited to one each.
 
-Bait (🪱 Worm to 🥓 Golden Roe) and lures (🪀 Rubber Jig to 🛸 Mythic Fly) are permanent, one-time purchases that also boost only `/fish` sale values. Only your best bait and your best lure count, and they stack with rods, charms and trophies. They don't unlock `/fish`; you still need a rod.
+Bait (🪱 Worm to 🥓 Golden Roe) and lures (🪀 Rubber Jig to 🛸 Mythic Fly) are permanent, one-time purchases that also boost only `/fish` sale values. Only your best bait and your best lure count, and they stack with rods and trophies. They don't unlock `/fish`; you still need a rod.
 
 ### Admin
 

@@ -46,13 +46,18 @@ def apply_earn_bonus(
     amount: int,
     rod: dict | None = None,
     gear: list[tuple[dict, float]] = (),
+    include_earn_items: bool = True,
 ) -> tuple[int, str]:
     """Apply owned item bonuses (scaled by stack count) to a command reward.
 
     `rod` is the fishing rod used for a catch; its fish_bonus is added on top.
     `gear` is [(item, bonus), ...] for the best bait and lure, also added on top.
+    `include_earn_items=False` skips the unique earn items (Laptop through
+    Learjet) but still counts the Golden Trophy, the only non-unique one.
     """
     items = db.get_earn_bonus_items(user_id)
+    if not include_earn_items:
+        items = [item for item in items if not item.get("unique")]
     rod_bonus = rod["fish_bonus"] if rod else 0
     gear_bonus = sum(bonus for _, bonus in gear)
     if not (items or rod_bonus or gear_bonus) or amount <= 0:
