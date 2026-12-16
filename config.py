@@ -260,7 +260,7 @@ SHOP_ITEMS = {
     "trophy": {
         "name": "Golden Trophy",
         "emoji": "🏆",
-        "price": 100_000_000,
+        "price": 500_000,
         "description": "Earnings pay 25% more; stacks with no limit.",
         "earn_bonus": 0.25,
     },
