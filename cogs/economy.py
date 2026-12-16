@@ -380,7 +380,13 @@ class Economy(commands.Cog):
         )[0]
         if value:
             value, bonus = await asyncio.to_thread(
-                apply_earn_bonus, self.db, fisher.id, value, rod, gear
+                apply_earn_bonus,
+                self.db,
+                fisher.id,
+                value,
+                rod,
+                gear,
+                include_earn_items=False,
             )
             await asyncio.to_thread(self.db.add_wallet, target.id, value)
             if target.id == fisher.id:
