@@ -74,6 +74,9 @@ class Economy(commands.Cog):
                 self.db.add_bank, interaction.user.id, interest_amount
             )
         await asyncio.to_thread(
+            self.db.record_stat, interaction.user.id, "daily", daily_amount
+        )
+        await asyncio.to_thread(
             self.db.set_cooldown, interaction.user.id, "daily"
         )
         await interaction.followup.send(
@@ -97,6 +100,7 @@ class Economy(commands.Cog):
             random.randint(config.WORK_MIN, config.WORK_MAX),
         )
         await asyncio.to_thread(self.db.add_wallet, member.id, amount)
+        await asyncio.to_thread(self.db.record_stat, member.id, "work", amount)
         await asyncio.to_thread(self.db.set_cooldown, member.id, "work")
         await interaction.followup.send(
             f"💼 {member.mention} worked hard and earned {fmt(amount)}!{bonus}"
@@ -324,6 +328,52 @@ class Economy(commands.Cog):
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
+    # >fs - lifetime fishing, work and daily stats
+    @commands.Cog.listener("on_message")
+    async def fish_stats(self, message: discord.Message):
+        if message.author.bot or message.guild is None:
+            return
+        if message.content.strip() != ">fs":
+            return
+
+        data = await asyncio.to_thread(self.db.get_stats, message.author.id)
+        stats, rarity = data["stats"], data["rarity"]
+        fished, fish_total, biggest = stats.get("fish", (0, 0, 0))
+        worked, work_total, _ = stats.get("work", (0, 0, 0))
+        claimed, daily_total, _ = stats.get("daily", (0, 0, 0))
+
+        lines = [
+            f"Times fished: **{fished:,}**",
+            f"Total earned: {fmt(fish_total)}",
+            f"Biggest catch: {fmt(biggest)}",
+            f"Average catch: {fmt(fish_total // fished if fished else 0)}",
+        ]
+        for label, _ in config.FISH_RARITIES:
+            count = rarity.get(label, 0)
+            percent = count / fished * 100 if fished else 0
+            lines.append(f"{label}: **{count:,}** ({percent:.1f}%)")
+
+        embed = discord.Embed(
+            color=discord.Color.gold(),
+            title=f"{message.author.display_name}'s stats",
+        )
+        embed.add_field(name="🎣 Fishing", value="\n".join(lines), inline=False)
+        embed.add_field(
+            name="💼 Work",
+            value=f"Times worked: **{worked:,}**\nTotal earned: {fmt(work_total)}",
+            inline=False,
+        )
+        embed.add_field(
+            name="💰 Daily",
+            value=f"Times claimed: **{claimed:,}**\nTotal earned: {fmt(daily_total)}",
+            inline=False,
+        )
+        await message.reply(
+            embed=embed,
+            mention_author=False,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+
     async def _best_gear(self, user_id: int, key: str) -> str | None:
         """Return the owned item id with the highest `key` bonus, if any.
 
@@ -378,6 +428,7 @@ class Economy(commands.Cog):
         name, value, _ = random.choices(
             config.FISH, weights=[f[2] for f in config.FISH]
         )[0]
+        rarity = config.fish_rarity(value)  # from the base value, before bonuses
         if value:
             value, bonus = await asyncio.to_thread(
                 apply_earn_bonus,
@@ -398,6 +449,8 @@ class Economy(commands.Cog):
             message = (
                 f"🎣 {fisher.mention} reeled in a **{name}**{for_text}... it's worth nothing."
             )
+
+        await asyncio.to_thread(self.db.record_fish, fisher.id, rarity, value)
 
         if not rod.get("unbreakable") and random.random() < config.ROD_BREAK_CHANCE:
             await asyncio.to_thread(self.db.remove_item, fisher.id, rod_id)

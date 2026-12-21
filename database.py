@@ -54,6 +54,20 @@ CREATE TABLE IF NOT EXISTS bubblewrap (
     popped     INTEGER NOT NULL DEFAULT 0,  -- 9-bit mask, bit i = square i popped
     paid       INTEGER NOT NULL DEFAULT 0 CHECK (paid IN (0, 1))
 );
+CREATE TABLE IF NOT EXISTS stats (
+    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    name    TEXT    NOT NULL,   -- "fish", "work" or "daily"
+    count   INTEGER NOT NULL DEFAULT 0,
+    total   INTEGER NOT NULL DEFAULT 0,
+    biggest INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, name)
+);
+CREATE TABLE IF NOT EXISTS fish_rarity (
+    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    rarity  TEXT    NOT NULL,
+    count   INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, rarity)
+);
 """
 
 MIGRATION_KEY = "json_migrated"
@@ -417,6 +431,49 @@ class Database:
                     self.add_wallet(user_id, BUBBLEWRAP_REWARD)
                     completed = True
             return popped, completed
+
+    # ---------- lifetime stats ----------
+
+    def record_stat(self, user_id: int, name: str, amount: int) -> None:
+        """Count one use of `name` that paid `amount`."""
+        with self._tx() as conn:
+            self._ensure_user(user_id)
+            conn.execute(
+                "INSERT INTO stats (user_id, name, count, total, biggest) "
+                "VALUES (?, ?, 1, ?, ?) "
+                "ON CONFLICT(user_id, name) DO UPDATE SET "
+                "count = count + 1, total = total + excluded.total, "
+                "biggest = MAX(biggest, excluded.biggest)",
+                (user_id, name, amount, amount),
+            )
+
+    def record_fish(self, user_id: int, rarity: str, amount: int) -> None:
+        """Count one catch of the given rarity that paid `amount`."""
+        with self._tx() as conn:
+            self.record_stat(user_id, "fish", amount)
+            conn.execute(
+                "INSERT INTO fish_rarity (user_id, rarity, count) VALUES (?, ?, 1) "
+                "ON CONFLICT(user_id, rarity) DO UPDATE SET count = count + 1",
+                (user_id, rarity),
+            )
+
+    def get_stats(self, user_id: int) -> dict:
+        """Return {"stats": {name: (count, total, biggest)}, "rarity": {rarity: count}}."""
+        with self._lock:
+            stats = {
+                name: (count, total, biggest)
+                for name, count, total, biggest in self._conn.execute(
+                    "SELECT name, count, total, biggest FROM stats WHERE user_id = ?",
+                    (user_id,),
+                )
+            }
+            rarity = dict(
+                self._conn.execute(
+                    "SELECT rarity, count FROM fish_rarity WHERE user_id = ?",
+                    (user_id,),
+                )
+            )
+        return {"stats": stats, "rarity": rarity}
 
     def reset_user(self, user_id: int) -> None:
         """Wipe someone's dollars, items and cooldowns, back to a fresh account."""
