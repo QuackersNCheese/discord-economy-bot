@@ -159,7 +159,6 @@ class TriviaView(discord.ui.View):
         self.answered = True
         self._cancel_countdown()
         self._reveal(chosen_button=None)
-        await asyncio.to_thread(self.db.record_stat, self.author_id, "trivia", 0)
 
         if self.message:
             try:
