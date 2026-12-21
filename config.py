@@ -58,6 +58,26 @@ FISH = [
     ("💎 Sunken Treasure", 2000, 1),
 ]
 
+# Fish rarity tiers by base value (before bonuses): (label, upper bound, exclusive)
+FISH_RARITIES = [
+    ("Trash", 1),
+    ("Common", 100),
+    ("Uncommon", 300),
+    ("Rare", 1000),
+    ("Legendary", float("inf")),
+]
+
+
+def fish_rarity(base_value: int) -> str:
+    """Return the rarity tier name for a fish's base value."""
+    if base_value <= 0:
+        return FISH_RARITIES[0][0]
+    for label, limit in FISH_RARITIES[1:]:
+        if base_value < limit:
+            return label
+    return FISH_RARITIES[-1][0]
+
+
 # Bank: interest is paid into your bank each time you claim /daily
 BANK_INTEREST_RATE = 0.02  # 2%
 BANK_INTEREST_CAP = 1_000
