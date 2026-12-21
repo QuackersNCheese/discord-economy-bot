@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS bubblewrap (
 );
 CREATE TABLE IF NOT EXISTS stats (
     user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-    name    TEXT    NOT NULL,   -- "fish", "work" or "daily"
+    name    TEXT    NOT NULL,   -- "fish", "work", "daily", "interest", "trivia" (count = answered) or "trivia_correct"
     count   INTEGER NOT NULL DEFAULT 0,
     total   INTEGER NOT NULL DEFAULT 0,
     biggest INTEGER NOT NULL DEFAULT 0,

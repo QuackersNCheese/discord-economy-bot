@@ -73,6 +73,9 @@ class Economy(commands.Cog):
             await asyncio.to_thread(
                 self.db.add_bank, interaction.user.id, interest_amount
             )
+            await asyncio.to_thread(
+                self.db.record_stat, interaction.user.id, "interest", interest_amount
+            )
         await asyncio.to_thread(
             self.db.record_stat, interaction.user.id, "daily", daily_amount
         )
@@ -341,6 +344,10 @@ class Economy(commands.Cog):
         fished, fish_total, biggest = stats.get("fish", (0, 0, 0))
         worked, work_total, _ = stats.get("work", (0, 0, 0))
         claimed, daily_total, _ = stats.get("daily", (0, 0, 0))
+        _, interest_total, _ = stats.get("interest", (0, 0, 0))
+        answered, _, _ = stats.get("trivia", (0, 0, 0))
+        correct, trivia_total, _ = stats.get("trivia_correct", (0, 0, 0))
+        accuracy = correct / answered * 100 if answered else 0
 
         lines = [
             f"Times fished: **{fished:,}**",
@@ -365,7 +372,19 @@ class Economy(commands.Cog):
         )
         embed.add_field(
             name="💰 Daily",
-            value=f"Times claimed: **{claimed:,}**\nTotal earned: {fmt(daily_total)}",
+            value=(
+                f"Times claimed: **{claimed:,}**\n"
+                f"Total earned: {fmt(daily_total)}\n"
+                f"Interest earned: {fmt(interest_total)}"
+            ),
+            inline=False,
+        )
+        embed.add_field(
+            name="🧠 Trivia",
+            value=(
+                f"Correct: **{correct:,}** / **{answered:,}** answered ({accuracy:.1f}%)\n"
+                f"Total earned: {fmt(trivia_total)}"
+            ),
             inline=False,
         )
         await message.reply(

@@ -125,9 +125,18 @@ class TriviaView(discord.ui.View):
 
         self._reveal(chosen_button)
 
+        await asyncio.to_thread(
+            self.db.record_stat,
+            self.author_id,
+            "trivia",
+            self.reward if chosen_button.is_correct else 0,
+        )
         if chosen_button.is_correct:
             await asyncio.to_thread(
                 self.db.add_wallet, self.author_id, self.reward
+            )
+            await asyncio.to_thread(
+                self.db.record_stat, self.author_id, "trivia_correct", self.reward
             )
             result_text = (
                 f"**{self.question}**\n\n"
@@ -150,6 +159,7 @@ class TriviaView(discord.ui.View):
         self.answered = True
         self._cancel_countdown()
         self._reveal(chosen_button=None)
+        await asyncio.to_thread(self.db.record_stat, self.author_id, "trivia", 0)
 
         if self.message:
             try:
