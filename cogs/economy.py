@@ -227,13 +227,13 @@ class Economy(commands.Cog):
         interaction: discord.Interaction,
         member: discord.Member | None = None,
     ):
-        await interaction.response.defer(thinking=True) # keep at the top to avoid delay errors
+        await interaction.response.defer(ephemeral=True, thinking=True) # keep at the top to avoid delay errors
         user = interaction.user
         target = member or user
         # Refuse before deferring: after a public defer the refusal can't be private
         refusal = await self._claim_fishing(user, target)
         if refusal:
-            await interaction.response.send_message(refusal, ephemeral=True)
+            await interaction.response.followup.send(refusal, ephemeral=True)
             return
 
 
