@@ -36,7 +36,7 @@ class Economy(commands.Cog):
     # /balance - your own wallet, bank, net worth
     @app_commands.command(description="Check your balance.")
     async def balance(self, interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=True) # keep at the top to avoid delay errors
+        await interaction.response.defer(ephemeral=True)
         wallet, bank = await asyncio.to_thread(
             self.db.get_balance, interaction.user.id
         )
@@ -55,10 +55,10 @@ class Economy(commands.Cog):
     # /daily - DAILY_AMOUNT, 24h cooldown, plus bank interest (BANK_INTEREST_RATE)
     @app_commands.command(description="Claim your per diem.")
     async def daily(self, interaction: discord.Interaction):
-        await interaction.response.defer(thinking=True) # keep at the top to avoid delay errors
         if await check_cooldown(self.db, interaction, "daily", config.DAILY_COOLDOWN):
             return
 
+        await interaction.response.defer(thinking=True)
         _, bank = await asyncio.to_thread(
             self.db.get_balance, interaction.user.id
         )
@@ -89,13 +89,13 @@ class Economy(commands.Cog):
     # /work - random WORK_MIN..WORK_MAX + random job, 1h cooldown, item bonuses
     @app_commands.command(description="Work for money.")
     async def work(self, interaction: discord.Interaction):
-        await interaction.response.defer(thinking=True) # keep at the top to avoid delay errors 
+        member = interaction.user
         if await check_cooldown(
             self.db, interaction, "work", config.WORK_COOLDOWN
         ):
             return
-        member = interaction.user
 
+        await interaction.response.defer(thinking=True)
         amount, bonus = await asyncio.to_thread(
             apply_earn_bonus,
             self.db,
@@ -117,7 +117,7 @@ class Economy(commands.Cog):
         member: discord.Member,
         amount: int,
     ):
-        await interaction.response.defer(thinking=True) # keep at the top to avoid delay errors
+        await interaction.response.defer(thinking=True)
         paid = await asyncio.to_thread(
             self.db.transfer, interaction.user.id, member.id, amount
         )
@@ -131,7 +131,7 @@ class Economy(commands.Cog):
     # /deposit <amount> - supports "all" / "half" via parse_amount
     @app_commands.command(description="Deposit money into your bank.")
     async def deposit(self, interaction: discord.Interaction, amount: str):
-        await interaction.response.defer(ephemeral=True, thinking=True) # keep at the top to avoid delay errors
+        await interaction.response.defer(ephemeral=True, thinking=True)
         wallet, _ = await asyncio.to_thread(
             self.db.get_balance, interaction.user.id
         )
@@ -166,7 +166,7 @@ class Economy(commands.Cog):
         ):
             return
 
-        await interaction.response.defer(ephemeral=True, thinking=True) # keep at the top to avoid delay errors
+        await interaction.response.defer(ephemeral=True, thinking=True)
 
         _, bank = await asyncio.to_thread(self.db.get_balance, user_id)
         parsed_amount = parse_amount(amount, bank)
@@ -195,7 +195,7 @@ class Economy(commands.Cog):
     # /leaderboard - top 10 by net worth
     @app_commands.command(description="See the top 10 richest members.")
     async def leaderboard(self, interaction: discord.Interaction):
-        await interaction.response.defer(thinking=True) # keep at the top to avoid delay errors
+        await interaction.response.defer(thinking=True)
         leaderboard = await asyncio.to_thread(self.db.leaderboard)
         server_name = f"{interaction.guild.name} " if interaction.guild else ""
         embed = discord.Embed(
@@ -227,15 +227,15 @@ class Economy(commands.Cog):
         interaction: discord.Interaction,
         member: discord.Member | None = None,
     ):
-        await interaction.response.defer(ephemeral=True, thinking=True) # keep at the top to avoid delay errors
         user = interaction.user
         target = member or user
         # Refuse before deferring: after a public defer the refusal can't be private
         refusal = await self._claim_fishing(user, target)
         if refusal:
-            await interaction.response.followup.send(refusal, ephemeral=True)
+            await interaction.response.send_message(refusal, ephemeral=True)
             return
 
+        await interaction.response.defer(thinking=True)
 
         await interaction.followup.send(await self._do_fish(user, target))
 
