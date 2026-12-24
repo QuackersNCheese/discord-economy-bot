@@ -186,5 +186,75 @@ class Shop(commands.Cog):
         )
 
 
+    @app_commands.command(description="Give an item you own to another player.")
+    @app_commands.describe(
+        member="Who to give it to.",
+        item="The item to give.",
+        quantity="How many to give.",
+    )
+    @app_commands.choices(item=SHOP_CHOICES)
+    async def gift(
+        self,
+        interaction: discord.Interaction,
+        member: discord.Member,
+        item: app_commands.Choice[str],
+        quantity: int = 1,
+    ):
+        if quantity < 1:
+            await interaction.response.send_message(
+                "❌ Quantity must be at least 1.", ephemeral=True
+            )
+            return
+        if member.id == interaction.user.id:
+            await interaction.response.send_message(
+                "❌ You can't gift something to yourself.", ephemeral=True
+            )
+            return
+        if member.bot:
+            await interaction.response.send_message(
+                "❌ Bots don't want your gifts.", ephemeral=True
+            )
+            return
+
+        shop_item = config.SHOP_ITEMS[item.value]
+        if shop_item.get("unique") and quantity > 1:
+            await interaction.response.send_message(
+                f"❌ Nobody can own more than one **{shop_item['name']}** — its bonus doesn't stack.",
+                ephemeral=True,
+            )
+            return
+
+        # Defer publicly so a successful gift posts to the channel
+        await interaction.response.defer()
+
+        gifted = await asyncio.to_thread(
+            self.db.transfer_item,
+            interaction.user.id,
+            member.id,
+            item.value,
+            quantity,
+        )
+        if not gifted:
+            # Work out why, only to give a clear message (the transfer itself already
+            # checked everything atomically)
+            owned = await asyncio.to_thread(
+                self.db.get_item_count, interaction.user.id, item.value
+            )
+            if owned < quantity:
+                reason = f"❌ You don't have {quantity}x {shop_item['name']}."
+            else:
+                reason = (
+                    f"❌ {member.mention} already owns a **{shop_item['name']}** "
+                    "— its bonus doesn't stack."
+                )
+            await interaction.followup.send(reason, ephemeral=True)
+            return
+
+        await interaction.followup.send(
+            f"🎁 {interaction.user.mention} gifted {quantity}x "
+            f"{shop_item['emoji']} {shop_item['name']} to {member.mention}!"
+        )
+
+
 async def setup(bot: commands.Bot):
     await bot.add_cog(Shop(bot))
