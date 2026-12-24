@@ -107,6 +107,7 @@ RPS_REWARD = 30
 RPS_COOLDOWN = 30
 
 # Shop
+SELL_RATE = 0.5  # /sell pays this fraction of the shop price, rounded down
 SHOP_ITEMS = {
     "fishing_rod": {
         "name": "Fishing Rod",
@@ -283,5 +284,6 @@ SHOP_ITEMS = {
         "price": 500_000,
         "description": "Earnings pay 25% more; stacks with no limit.",
         "earn_bonus": 0.25,
+        "unsellable": True,  # /sell refuses it
     },
 }

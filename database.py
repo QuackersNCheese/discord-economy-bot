@@ -22,7 +22,7 @@ import threading
 import time
 from contextlib import contextmanager
 
-from config import BUBBLEWRAP_REWARD, BUBBLEWRAP_SIZE, SHOP_ITEMS, STARTING_BALANCE
+from config import BUBBLEWRAP_REWARD, BUBBLEWRAP_SIZE, SELL_RATE, SHOP_ITEMS, STARTING_BALANCE
 
 log = logging.getLogger("economy")
 
@@ -325,6 +325,26 @@ class Database:
                 return False
             self.add_item(user_id, item_id, quantity)
             return True
+
+    def sell_price(self, item_id: str) -> int:
+        """Coins paid for one unit of an item (0 if it isn't a shop item)."""
+        item = SHOP_ITEMS.get(item_id)
+        if item is None or item.get("unsellable"):
+            return 0
+        return int(item["price"] * SELL_RATE)
+
+    def sell_item(self, user_id: int, item_id: str, quantity: int = 1) -> int | None:
+        """Sell items back to the shop. Return the coins earned, or None if invalid
+        (bad quantity, unknown item, or not enough owned)."""
+        item = SHOP_ITEMS.get(item_id)
+        if quantity < 1 or item is None or item.get("unsellable"):
+            return None
+        total = self.sell_price(item_id) * quantity
+        with self._tx():  # removing the items and paying out commit together or not at all
+            if not self.remove_item(user_id, item_id, quantity):
+                return None
+            self.add_wallet(user_id, total)
+            return total
 
     def remove_item(self, user_id: int, item_id: str, quantity: int = 1) -> bool:
         """Take items out of an inventory. Return False if they don't have enough."""
