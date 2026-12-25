@@ -43,6 +43,7 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 |---------|--------------|
 | `/shop` | Browse items |
 | `/buy <item> [quantity]` | Buy an item |
+| `/sell <item> [quantity]` | Sell an item back to the shop |
 | `/inventory [member]` | See what someone owns |
 
 | Item | Price | Effect |
@@ -153,7 +154,7 @@ Player data is saved to `economy.db` (SQLite), which is created automatically on
 
 ## Customizing
 
-All the numbers live in [`config.py`](config.py): the currency emoji, starting balance, rewards, cooldowns, bank interest, fish, trivia questions and shop items. Add an item to `SHOP_ITEMS` and it appears in `/shop` and `/buy` automatically. Set `earn_bonus` on an item to make it boost command earnings, `fish_bonus` to make it a fishing rod (add `unbreakable: True` so it never snaps), `bait_bonus` or `lure_bonus` for permanent fishing bait and lures, and `unique: True` to limit players to one copy. Add a question to `TRIVIA_QUESTIONS` and it's in the game.
+All the numbers live in [`config.py`](config.py): the currency emoji, starting balance, rewards, cooldowns, bank interest, fish, trivia questions and shop items. Add an item to `SHOP_ITEMS` and it appears in `/shop` and `/buy` automatically. Set `earn_bonus` on an item to make it boost command earnings, `fish_bonus` to make it a fishing rod (add `unbreakable: True` so it never snaps), `bait_bonus` or `lure_bonus` for permanent fishing bait and lures, and `unique: True` to limit players to one copy. `SELL_RATE` sets what fraction of the shop price `/sell` pays back (default 50%, rounded down). Set `unsellable: True` on an item to block selling it (the 🏆 Golden Trophy is). Add a question to `TRIVIA_QUESTIONS` and it's in the game.
 
 ## Project structure
 
@@ -172,7 +173,7 @@ discord-economy-bot/
 ├── cogs/
 |   ├── economy.py      # balance, daily, work, fish, pay, bank, leaderboard
 |   ├── games.py        # trivia, bubble wrap (buttons)
-|   ├── shop.py         # shop, buy, inventory
+|   ├── shop.py         # shop, buy, sell, inventory
 |   └── admin.py        # addmoney, resetuser
 └── data /
     └── trivia.json     # trivia questions and answers
