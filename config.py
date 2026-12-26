@@ -108,6 +108,8 @@ RPS_COOLDOWN = 30
 
 # Shop
 SELL_RATE = 0.5  # /sell pays this fraction of the shop price, rounded down
+# Optional per item: "max_owned": N caps how many copies a player can hold (no key = no limit).
+# Owning several copies never raises a bonus: each item's bonus applies once.
 SHOP_ITEMS = {
     "fishing_rod": {
         "name": "Fishing Rod",
@@ -123,7 +125,6 @@ SHOP_ITEMS = {
         "description": "Fish sell for 25% more. Never breaks.",
         "fish_bonus": 0.25,
         "unbreakable": True,
-        "unique": True,
     },
     "master_angler_rod": {
         "name": "Master Angler Rod",
@@ -132,7 +133,6 @@ SHOP_ITEMS = {
         "description": "Fish sell for 50% more. Never breaks.",
         "fish_bonus": 0.50,
         "unbreakable": True,
-        "unique": True,
     },
     "worm": {
         "name": "Worm",
@@ -140,7 +140,6 @@ SHOP_ITEMS = {
         "price": 1_000,
         "description": "Fish sell for 10% more. Permanent; only your best bait counts.",
         "bait_bonus": 0.1,
-        "unique": True,
     },
     "minnow": {
         "name": "Minnow",
@@ -148,7 +147,6 @@ SHOP_ITEMS = {
         "price": 2_500,
         "description": "Fish sell for 25% more. Permanent; only your best bait counts.",
         "bait_bonus": 0.25,
-        "unique": True,
     },
     "shrimp": {
         "name": "Shrimp",
@@ -156,7 +154,6 @@ SHOP_ITEMS = {
         "price": 5_000,
         "description": "Fish sell for 50% more. Permanent; only your best bait counts.",
         "bait_bonus": 0.5,
-        "unique": True,
     },
     "glow_squid": {
         "name": "Glow Squid",
@@ -164,7 +161,6 @@ SHOP_ITEMS = {
         "price": 12_500,
         "description": "Fish sell for 100% more. Permanent; only your best bait counts.",
         "bait_bonus": 1.0,
-        "unique": True,
     },
     "golden_roe": {
         "name": "Golden Roe",
@@ -172,7 +168,6 @@ SHOP_ITEMS = {
         "price": 25_000,
         "description": "Fish sell for 250% more. Permanent; only your best bait counts.",
         "bait_bonus": 2.5,
-        "unique": True,
     },
     "rubber_jig": {
         "name": "Rubber Jig",
@@ -180,7 +175,6 @@ SHOP_ITEMS = {
         "price": 1_000,
         "description": "Fish sell for 10% more. Permanent; only your best lure counts.",
         "lure_bonus": 0.1,
-        "unique": True,
     },
     "spinner": {
         "name": "Spinner",
@@ -188,7 +182,6 @@ SHOP_ITEMS = {
         "price": 2_500,
         "description": "Fish sell for 25% more. Permanent; only your best lure counts.",
         "lure_bonus": 0.25,
-        "unique": True,
     },
     "crankbait": {
         "name": "Crankbait",
@@ -196,7 +189,6 @@ SHOP_ITEMS = {
         "price": 5_000,
         "description": "Fish sell for 50% more. Permanent; only your best lure counts.",
         "lure_bonus": 0.5,
-        "unique": True,
     },
     "golden_spoon": {
         "name": "Golden Spoon",
@@ -204,7 +196,6 @@ SHOP_ITEMS = {
         "price": 12_500,
         "description": "Fish sell for 100% more. Permanent; only your best lure counts.",
         "lure_bonus": 1.0,
-        "unique": True,
     },
     "mythic_fly": {
         "name": "Mythic Fly",
@@ -212,7 +203,6 @@ SHOP_ITEMS = {
         "price": 25_000,
         "description": "Fish sell for 250% more. Permanent; only your best lure counts.",
         "lure_bonus": 2.5,
-        "unique": True,
     },
     "laptop": {
         "name": "Laptop",
@@ -220,7 +210,6 @@ SHOP_ITEMS = {
         "price": 1_500,
         "description": "Earnings pay 50% more. Stacks with other bonuses.",
         "earn_bonus": 0.5,
-        "unique": True,
     },
     "ruby_charm": {
         "name": "Professional Wardrobe",
@@ -228,7 +217,6 @@ SHOP_ITEMS = {
         "price": 2_500,
         "description": "Earnings pay 10% more. Stacks with other bonuses.",
         "earn_bonus": 0.10,
-        "unique": True,
     },
     "sapphire_charm": {
         "name": "Driver",
@@ -236,7 +224,6 @@ SHOP_ITEMS = {
         "price": 5_000,
         "description": "Earnings pay 20% more. Stacks with other bonuses.",
         "earn_bonus": 0.20,
-        "unique": True,
     },
     "emerald_charm": {
         "name": "Servants",
@@ -244,7 +231,6 @@ SHOP_ITEMS = {
         "price": 10_000,
         "description": "Earnings pay 30% more. Stacks with other bonuses.",
         "earn_bonus": 0.30,
-        "unique": True,
     },
     "amethyst_charm": {
         "name": "College Degree",
@@ -252,7 +238,6 @@ SHOP_ITEMS = {
         "price": 25_000,
         "description": "Earnings pay 40% more. Stacks with other bonuses.",
         "earn_bonus": 0.40,
-        "unique": True,
     },
     "diamond_charm": {
         "name": "Advanced Degree",
@@ -260,7 +245,6 @@ SHOP_ITEMS = {
         "price": 50_000,
         "description": "Earnings pay 50% more. Stacks with other bonuses.",
         "earn_bonus": 0.50,
-        "unique": True,
     },
     "condo": {
         "name": "Condominium",
@@ -268,7 +252,6 @@ SHOP_ITEMS = {
         "price": 100_000,
         "description": "Earnings pay 50% more. Stacks with other bonuses.",
         "earn_bonus": 0.50,
-        "unique": True,
     },
     "learjet": {
         "name": "Learjet",
@@ -276,14 +259,14 @@ SHOP_ITEMS = {
         "price": 200_000,
         "description": "Earnings pay 50% more. Stacks with other bonuses.",
         "earn_bonus": 0.50,
-        "unique": True,
     },
     "trophy": {
         "name": "Golden Trophy",
         "emoji": "🏆",
         "price": 500_000,
-        "description": "Earnings pay 25% more; stacks with no limit.",
+        "description": "Earnings pay 25% more. Stacks with other bonuses; extra copies add nothing.",
         "earn_bonus": 0.25,
+        "boosts_fish": True,  # also boosts /fish
         "unsellable": True,  # /sell refuses it
     },
 }
