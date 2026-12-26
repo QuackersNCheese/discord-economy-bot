@@ -368,6 +368,29 @@ class Database:
                 )
             return True
 
+    def transfer_item(
+        self, sender_id: int, receiver_id: int, item_id: str, quantity: int = 1
+    ) -> bool:
+        """Give items from one player to another.
+
+        Return False (and change nothing) if the quantity is below 1, the players are the
+        same, the sender doesn't own enough, or the item is unique and the receiver
+        already has one (or more than one is being sent).
+        """
+        if quantity < 1 or sender_id == receiver_id:
+            return False
+        unique = SHOP_ITEMS.get(item_id, {}).get("unique")
+        if unique and quantity > 1:
+            return False
+        with self._tx():  # taking and giving commit together or not at all
+            # Checked inside the transaction so two simultaneous gifts can't both pass
+            if unique and self.get_item_count(receiver_id, item_id) > 0:
+                return False
+            if not self.remove_item(sender_id, item_id, quantity):
+                return False
+            self.add_item(receiver_id, item_id, quantity)
+            return True
+
     def get_item_count(self, user_id: int, item_id: str) -> int:
         with self._tx() as conn:
             self._ensure_user(user_id)

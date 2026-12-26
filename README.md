@@ -44,6 +44,7 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 | `/shop` | Browse items |
 | `/buy <item> [quantity]` | Buy an item |
 | `/sell <item> [quantity]` | Sell an item back to the shop |
+| `/gift <member> <item> [quantity]` | Give an item you own to another player |
 | `/inventory [member]` | See what someone owns |
 
 | Item | Price | Effect |
@@ -173,7 +174,7 @@ discord-economy-bot/
 ├── cogs/
 |   ├── economy.py      # balance, daily, work, fish, pay, bank, leaderboard
 |   ├── games.py        # trivia, bubble wrap (buttons)
-|   ├── shop.py         # shop, buy, sell, inventory
+|   ├── shop.py         # shop, buy, sell, gift, inventory
 |   └── admin.py        # addmoney, resetuser
 └── data /
     └── trivia.json     # trivia questions and answers
