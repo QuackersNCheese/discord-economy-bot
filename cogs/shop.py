@@ -39,7 +39,8 @@ class Shop(commands.Cog):
         )
         for item in config.SHOP_ITEMS.values():
             embed.add_field(
-                name=f"{item['emoji']} {item['name']} — {fmt(item['price'])}",
+                name=f"{item['emoji']} {item['name']} — {fmt(item['price'])}"
+                + (f" (max {item['max_owned']})" if item.get("max_owned") else ""),
                 value=item["description"],
                 inline=False,
             )
@@ -85,32 +86,24 @@ class Shop(commands.Cog):
             return
 
         shop_item = config.SHOP_ITEMS[item.value]
-        if shop_item.get("unique") and quantity > 1:
-            await interaction.response.send_message(
-                f"❌ You can only own one **{shop_item['name']}** — its bonus doesn't stack.",
-                ephemeral=True,
-            )
-            return
-
         # Defer publicly so a successful purchase posts to the channel
         await interaction.response.defer()
 
-        if shop_item.get("unique"):
+        total = shop_item["price"] * quantity
+        result = await asyncio.to_thread(
+            self.db.buy_item, interaction.user.id, item.value, quantity
+        )
+        if result == "limit":
             owned = await asyncio.to_thread(
                 self.db.get_item_count, interaction.user.id, item.value
             )
-            if owned > 0:
-                await interaction.followup.send(
-                    f"❌ You can only own one **{shop_item['name']}** — its bonus doesn't stack.",
-                    ephemeral=True,
-                )
-                return
-
-        total = shop_item["price"] * quantity
-        purchased = await asyncio.to_thread(
-            self.db.buy_item, interaction.user.id, item.value, quantity
-        )
-        if not purchased:
+            limit = shop_item["max_owned"]
+            await interaction.followup.send(
+                f"❌ You can only own {limit} **{shop_item['name']}** (you own {owned}).",
+                ephemeral=True,
+            )
+            return
+        if result is not None:
             await interaction.followup.send(
                 "❌ You can't afford that!", ephemeral=True
             )

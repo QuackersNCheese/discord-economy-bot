@@ -313,18 +313,25 @@ class Database:
                 (user_id, item_id, quantity),
             )
 
-    def buy_item(self, user_id: int, item_id: str, quantity: int = 1) -> bool:
-        """Buy an item from the shop. Return False if invalid or unaffordable."""
+    def buy_item(self, user_id: int, item_id: str, quantity: int = 1) -> str | None:
+        """Buy an item from the shop.
+
+        Return None on success, "limit" if it would go over the item's max_owned,
+        or "funds" if invalid or unaffordable.
+        """
         if quantity < 1:
-            return False
+            return "funds"
         item = SHOP_ITEMS.get(item_id)
         if item is None:
-            return False
+            return "funds"
         with self._tx():  # paying and receiving the item commit together or not at all
+            max_owned = item.get("max_owned")
+            if max_owned is not None and self.get_item_count(user_id, item_id) + quantity > max_owned:
+                return "limit"
             if not self.remove_wallet(user_id, item["price"] * quantity):
-                return False
+                return "funds"
             self.add_item(user_id, item_id, quantity)
-            return True
+            return None
 
     def sell_price(self, item_id: str) -> int:
         """Coins paid for one unit of an item (0 if it isn't a shop item)."""
@@ -411,13 +418,12 @@ class Database:
             return [(r[0], r[1]) for r in rows]
 
     def get_earn_bonus_items(self, user_id: int) -> list[dict]:
-        """Return owned items that boost earnings, with effective stack count."""
+        """Return owned items that boost earnings, (each item once, however many copies are owned)."""
         result = []
         for item_id, count in self.get_inventory(user_id):
             item = SHOP_ITEMS.get(item_id)
             if count > 0 and item and item.get("earn_bonus"):
-                effective_count = 1 if item.get("unique") else count
-                result.append({**item, "count": effective_count})
+                result.append(item)
         return result
 
     # ---------- bubble wrap ----------
