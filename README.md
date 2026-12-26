@@ -70,11 +70,11 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 | 🩺 Advanced Degree | 50,000 | Earnings pay 50% more |
 | 🏢 Condominium | 100,000 | Earnings pay 50% more |
 | ✈️ Learjet | 200,000 | Earnings pay 50% more |
-| 🏆 Golden Trophy | 100_000_000 | Earnings pay 25% more; stacks with no limit. |
+| 🏆 Golden Trophy | 100_000_000 | Earnings pay 25% more. Stacks with other bonuses; extra copies add nothing. |
 
 ### Earning bonuses
 
-The 💻 Laptop and all charms (up through the ✈️ Learjet) increase `/work` and the `/daily` per diem only; they do not boost `/fish`. The 🏆 Golden Trophy boosts `/work`, `/daily` and `/fish`. Bonuses are additive and each item type only counts once except the trophy. Laptops and professional advantages are unique, so buying a second copy is blocked. Bank interest is not boosted.
+The 💻 Laptop and all charms (up through the ✈️ Learjet) increase `/work` and the `/daily` per diem only; they do not boost `/fish`. The 🏆 Golden Trophy boosts `/work`, `/daily` and `/fish`. Bonuses are additive. You can own more than one copy of any item, but each item's bonus applies only once; extra copies are for gifting or selling. Bank interest is not boosted.
 
 Fishing rod bonuses apply only to `/fish` sale values and add to the earning bonuses. Only your best rod counts. Carbon Fiber and Master Angler Rods are limited to one each.
 
@@ -155,7 +155,7 @@ Player data is saved to `economy.db` (SQLite), which is created automatically on
 
 ## Customizing
 
-All the numbers live in [`config.py`](config.py): the currency emoji, starting balance, rewards, cooldowns, bank interest, fish, trivia questions and shop items. Add an item to `SHOP_ITEMS` and it appears in `/shop` and `/buy` automatically. Set `earn_bonus` on an item to make it boost command earnings, `fish_bonus` to make it a fishing rod (add `unbreakable: True` so it never snaps), `bait_bonus` or `lure_bonus` for permanent fishing bait and lures, and `unique: True` to limit players to one copy. `SELL_RATE` sets what fraction of the shop price `/sell` pays back (default 50%, rounded down). Set `unsellable: True` on an item to block selling it (the 🏆 Golden Trophy is). Add a question to `TRIVIA_QUESTIONS` and it's in the game.
+All the numbers live in [`config.py`](config.py): the currency emoji, starting balance, rewards, cooldowns, bank interest, fish, trivia questions and shop items. Add an item to `SHOP_ITEMS` and it appears in `/shop` and `/buy` automatically. Set `earn_bonus` on an item to make it boost command earnings, `fish_bonus` to make it a fishing rod (add `unbreakable: True` so it never snaps), `bait_bonus` or `lure_bonus` for permanent fishing bait and lures (owning extra copies never raises a bonus), and `max_owned: N` to limit how many copies a player can hold (no key means no limit). `SELL_RATE` sets what fraction of the shop price `/sell` pays back (default 50%, rounded down). Set `unsellable: True` on an item to block selling it (the 🏆 Golden Trophy is). Add a question to `TRIVIA_QUESTIONS` and it's in the game.
 
 ## Project structure
 
