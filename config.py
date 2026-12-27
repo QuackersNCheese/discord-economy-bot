@@ -88,6 +88,13 @@ TRIVIA_REWARD = 100
 # Bubble wrap: a 3x3 sheet of buttons, popping all 9 pays once
 BUBBLEWRAP_REWARD = 100
 BUBBLEWRAP_SIZE = 9
+
+# Mahjong solitaire: a 4x4 board of 8 matching pairs, clearing it pays once
+MAHJONG_REWARD = 250
+MAHJONG_COOLDOWN = 5 * 60
+MAHJONG_COLUMNS = 4
+MAHJONG_SIZE = 16
+MAHJONG_TILES = ["🀄", "🀇", "🀐", "🀙", "🀀", "🀅", "🀡", "🀫"]  # one per pair
 TRIVIA_COOLDOWN = 2 * 60
 TRIVIA_TIMEOUT = 20  # seconds to answer
 TRIVIA_WARN_YELLOW = 8  # seconds left when the embed bar turns yellow
