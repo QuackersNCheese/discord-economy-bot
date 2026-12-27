@@ -347,6 +347,9 @@ class Economy(commands.Cog):
         _, interest_total, _ = stats.get("interest", (0, 0, 0))
         answered, _, _ = stats.get("trivia", (0, 0, 0))
         correct, trivia_total, _ = stats.get("trivia_correct", (0, 0, 0))
+        played, _, _ = stats.get("mahjong", (0, 0, 0))
+        mj_won, mj_total, _ = stats.get("mahjong_won", (0, 0, 0))
+        mj_rate = mj_won / played * 100 if played else 0
         accuracy = correct / answered * 100 if answered else 0
 
         lines = [
@@ -384,6 +387,14 @@ class Economy(commands.Cog):
             value=(
                 f"Correct: **{correct:,}** / **{answered:,}** answered ({accuracy:.1f}%)\n"
                 f"Total earned: {fmt(trivia_total)}"
+            ),
+            inline=False,
+        )
+        embed.add_field(
+            name="🀄 Mahjong",
+            value=(
+                f"Won: **{mj_won:,}** / **{played:,}** played ({mj_rate:.1f}%)\n"
+                f"Total earned: {fmt(mj_total)}"
             ),
             inline=False,
         )

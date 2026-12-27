@@ -66,7 +66,8 @@ CREATE TABLE IF NOT EXISTS mahjong (
 );
 CREATE TABLE IF NOT EXISTS stats (
     user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-    name    TEXT    NOT NULL,   -- "fish", "work", "daily", "interest", "trivia" (count = answered) or "trivia_correct"
+    name    TEXT    NOT NULL,   -- "fish", "work", "daily", "interest", "trivia" (count = answered) or "trivia_correct",
+                                -- "mahjong" (count = games started) or "mahjong_won"
     count   INTEGER NOT NULL DEFAULT 0,
     total   INTEGER NOT NULL DEFAULT 0,
     biggest INTEGER NOT NULL DEFAULT 0,
@@ -497,10 +498,12 @@ class Database:
         """Record a new game that was sent in `message_id`."""
         with self._tx() as conn:
             self._ensure_user(user_id)
-            conn.execute(
+            cur = conn.execute(
                 "INSERT OR IGNORE INTO mahjong (message_id, user_id, board) VALUES (?, ?, ?)",
                 (message_id, user_id, board),
             )
+            if cur.rowcount:
+                self.record_stat(user_id, "mahjong", 0)
 
     def get_mahjong(self, message_id: int) -> tuple[int, str, int, int, int] | None:
         """Return (owner_id, board, removed, selected, state) for a game, or None."""
@@ -547,6 +550,7 @@ class Database:
                 )
                 if cur.rowcount:
                     self.add_wallet(user_id, MAHJONG_REWARD)
+                    self.record_stat(user_id, "mahjong_won", MAHJONG_REWARD)
                     just_paid = True
             return new, just_paid
 
