@@ -36,7 +36,7 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 |---------|--------------|
 | `/trivia` | Answer a multiple-choice question with buttons to win 100 coins |
 | `/bubblewrap` | Pop all 9 bubbles on a 3x3 sheet to win 100 coins |
-| `/mahjong` | Clear a 4x4 board of Mahjong tiles by matching free pairs to win 250 coins (5 minute cooldown) |
+| `/mahjong` | Clear a 4x4 board of Mahjong tiles by matching free pairs to win 250 coins (2 minute cooldown) |
 
 ### Shop
 

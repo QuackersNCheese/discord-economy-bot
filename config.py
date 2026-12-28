@@ -91,7 +91,7 @@ BUBBLEWRAP_SIZE = 9
 
 # Mahjong solitaire: a 4x4 board of 8 matching pairs, clearing it pays once
 MAHJONG_REWARD = 250
-MAHJONG_COOLDOWN = 5 * 60
+MAHJONG_COOLDOWN = 2 * 60
 MAHJONG_COLUMNS = 4
 MAHJONG_SIZE = 16
 MAHJONG_TILES = ["🀄", "🌸", "🎋", "🐉", "🪷", "🏮", "🌙", "🪭"]  # one per pair
