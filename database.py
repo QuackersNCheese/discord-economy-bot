@@ -6,6 +6,7 @@ Tables:
   inventory(user_id, item, count)   -- rows come back in the order items were obtained
   meta(key, value)                  -- remembers that economy.json was already imported
   bubblewrap(message_id, user_id, popped, paid)  -- /bubblewrap sheets (popped = 9-bit mask)
+  mahjong(message_id, user_id, board, removed, selected, state, paid)  -- /mahjong games
 
 Every public method runs in one transaction, so multi-step changes (transfer, buy_item)
 are saved together or not at all. Methods are called through asyncio.to_thread, so the
@@ -22,7 +23,7 @@ import threading
 import time
 from contextlib import contextmanager
 
-from config import BUBBLEWRAP_REWARD, BUBBLEWRAP_SIZE, SELL_RATE, SHOP_ITEMS, STARTING_BALANCE
+from config import BUBBLEWRAP_REWARD, BUBBLEWRAP_SIZE, MAHJONG_REWARD, SELL_RATE, SHOP_ITEMS, STARTING_BALANCE
 
 log = logging.getLogger("economy")
 
@@ -54,9 +55,19 @@ CREATE TABLE IF NOT EXISTS bubblewrap (
     popped     INTEGER NOT NULL DEFAULT 0,  -- 9-bit mask, bit i = square i popped
     paid       INTEGER NOT NULL DEFAULT 0 CHECK (paid IN (0, 1))
 );
+CREATE TABLE IF NOT EXISTS mahjong (
+    message_id INTEGER PRIMARY KEY,   -- the message the board was sent in
+    user_id    INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    board      TEXT    NOT NULL,      -- 16 digits, the pair type (0-7) of each cell
+    removed    INTEGER NOT NULL DEFAULT 0,   -- 16-bit mask, bit i = cell i cleared
+    selected   INTEGER NOT NULL DEFAULT -1,  -- selected cell, or -1
+    state      INTEGER NOT NULL DEFAULT 0,   -- 0 playing, 1 won, 2 quit, 3 stuck
+    paid       INTEGER NOT NULL DEFAULT 0 CHECK (paid IN (0, 1))
+);
 CREATE TABLE IF NOT EXISTS stats (
     user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-    name    TEXT    NOT NULL,   -- "fish", "work", "daily", "interest", "trivia" (count = answered) or "trivia_correct"
+    name    TEXT    NOT NULL,   -- "fish", "work", "daily", "interest", "trivia" (count = answered) or "trivia_correct",
+                                -- "mahjong" (count = games started) or "mahjong_won"
     count   INTEGER NOT NULL DEFAULT 0,
     total   INTEGER NOT NULL DEFAULT 0,
     biggest INTEGER NOT NULL DEFAULT 0,
@@ -480,6 +491,68 @@ class Database:
                     self.add_wallet(user_id, BUBBLEWRAP_REWARD)
                     completed = True
             return popped, completed
+
+    # ---------- mahjong ----------
+
+    def create_mahjong(self, message_id: int, user_id: int, board: str) -> None:
+        """Record a new game that was sent in `message_id`."""
+        with self._tx() as conn:
+            self._ensure_user(user_id)
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO mahjong (message_id, user_id, board) VALUES (?, ?, ?)",
+                (message_id, user_id, board),
+            )
+            if cur.rowcount:
+                self.record_stat(user_id, "mahjong", 0)
+
+    def get_mahjong(self, message_id: int) -> tuple[int, str, int, int, int] | None:
+        """Return (owner_id, board, removed, selected, state) for a game, or None."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT user_id, board, removed, selected, state FROM mahjong "
+                "WHERE message_id = ?",
+                (message_id,),
+            ).fetchone()
+        return tuple(row) if row else None
+
+    def update_mahjong(self, message_id: int, user_id: int, fn):
+        """Apply `fn(board, removed, selected, state)` to a game and save the result.
+
+        `fn` returns the new (board, removed, selected, state), or None to change nothing.
+        Return None if the game is unknown or belongs to someone else, otherwise
+        ((board, removed, selected, state), just_paid). The reward is paid when the new
+        state is 1 (won); the paid = 0 guard makes it pay once, even with simultaneous
+        clicks or a restart of the bot.
+        """
+        with self._tx() as conn:
+            row = conn.execute(
+                "SELECT user_id, board, removed, selected, state, paid FROM mahjong "
+                "WHERE message_id = ?",
+                (message_id,),
+            ).fetchone()
+            if row is None or row[0] != user_id:
+                return None
+            old = tuple(row[1:5])
+            new = fn(*old)
+            if new is None:
+                return old, False
+            new = tuple(new)
+            conn.execute(
+                "UPDATE mahjong SET board = ?, removed = ?, selected = ?, state = ? "
+                "WHERE message_id = ?",
+                (*new, message_id),
+            )
+            just_paid = False
+            if new[3] == 1 and not row[5]:
+                cur = conn.execute(
+                    "UPDATE mahjong SET paid = 1 WHERE message_id = ? AND paid = 0",
+                    (message_id,),
+                )
+                if cur.rowcount:
+                    self.add_wallet(user_id, MAHJONG_REWARD)
+                    self.record_stat(user_id, "mahjong_won", MAHJONG_REWARD)
+                    just_paid = True
+            return new, just_paid
 
     # ---------- lifetime stats ----------
 
