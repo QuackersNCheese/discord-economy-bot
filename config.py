@@ -83,10 +83,10 @@ BANK_INTEREST_RATE = 0.02  # 2%
 BANK_INTEREST_CAP = 1_000
 
 # Trivia: answer with buttons, no betting
-TRIVIA_REWARD = 100
+TRIVIA_REWARD = 200
 
 # Bubble wrap: a 3x3 sheet of buttons, popping all 9 pays once
-BUBBLEWRAP_REWARD = 100
+BUBBLEWRAP_REWARD = 10
 BUBBLEWRAP_SIZE = 9
 
 # Mahjong solitaire: a 4x4 board of 8 matching pairs, clearing it pays once
@@ -216,63 +216,71 @@ SHOP_ITEMS = {
         "name": "Laptop",
         "emoji": "💻",
         "price": 1_500,
-        "description": "Earnings pay 50% more. Stacks with other bonuses.",
-        "earn_bonus": 0.5,
+        "description": "Earnings pay 100% more. Stacks with other bonuses.",
+        "earn_bonus": 1.0,
+        "unique": True,
     },
     "ruby_charm": {
         "name": "Professional Wardrobe",
         "emoji": "👔",
         "price": 2_500,
-        "description": "Earnings pay 10% more. Stacks with other bonuses.",
-        "earn_bonus": 0.10,
+        "description": "Earnings pay 30% more. Stacks with other bonuses.",
+        "earn_bonus": 0.3,
+        "unique": True,
     },
     "sapphire_charm": {
         "name": "Driver",
         "emoji": "🚕",
         "price": 5_000,
-        "description": "Earnings pay 20% more. Stacks with other bonuses.",
-        "earn_bonus": 0.20,
+        "description": "Earnings pay 40% more. Stacks with other bonuses.",
+        "earn_bonus": 0.4,
+        "unique": True,
     },
     "emerald_charm": {
         "name": "Servants",
         "emoji": "🤵‍♂️",
         "price": 10_000,
-        "description": "Earnings pay 30% more. Stacks with other bonuses.",
-        "earn_bonus": 0.30,
+        "description": "Earnings pay 50% more. Stacks with other bonuses.",
+        "earn_bonus": 0.5,
+        "unique": True,
     },
     "amethyst_charm": {
         "name": "College Degree",
         "emoji": "🎓",
         "price": 25_000,
-        "description": "Earnings pay 40% more. Stacks with other bonuses.",
-        "earn_bonus": 0.40,
+        "description": "Earnings pay 60% more. Stacks with other bonuses.",
+        "earn_bonus": 0.6,
+        "unique": True,
     },
     "diamond_charm": {
         "name": "Advanced Degree",
         "emoji": "🩺",
         "price": 50_000,
-        "description": "Earnings pay 50% more. Stacks with other bonuses.",
-        "earn_bonus": 0.50,
+        "description": "Earnings pay 75% more. Stacks with other bonuses.",
+        "earn_bonus": 0.75,
+        "unique": True,
     },
     "condo": {
         "name": "Condominium",
         "emoji": "🏢",
         "price": 100_000,
-        "description": "Earnings pay 50% more. Stacks with other bonuses.",
-        "earn_bonus": 0.50,
+        "description": "Earnings pay 75% more. Stacks with other bonuses.",
+        "earn_bonus": 0.75,
+        "unique": True,
     },
     "learjet": {
         "name": "Learjet",
         "emoji": "✈️",
         "price": 200_000,
-        "description": "Earnings pay 50% more. Stacks with other bonuses.",
-        "earn_bonus": 0.50,
+        "description": "Earnings pay 75% more. Stacks with other bonuses.",
+        "earn_bonus": 0.75,
+        "unique": True,
     },
     "trophy": {
         "name": "Golden Trophy",
         "emoji": "🏆",
         "price": 500_000,
-        "description": "Earnings pay 25% more. Stacks with other bonuses; extra copies add nothing.",
+        "description": "Earnings pay 25% more.",
         "earn_bonus": 0.25,
         "boosts_fish": True,  # also boosts /fish
         "unsellable": True,  # /sell refuses it
