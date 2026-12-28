@@ -356,7 +356,7 @@ def generate_board(rng=random) -> str:
             return "".join(cells)
 
 
-def _render_mahjong(board, removed, selected, state, hint=(), paid_now=True):
+def _render_mahjong(board, removed, selected, state, hint=(), paid_now=True, matched=()):
     """Build (content, view) for a game."""
     if state == MJ_WON:
         text = (
@@ -373,15 +373,18 @@ def _render_mahjong(board, removed, selected, state, hint=(), paid_now=True):
             "🀄 **Mahjong**: clear all 8 pairs. Pick two matching tiles that are free "
             f"(left or right side open) to win {fmt(config.MAHJONG_REWARD)}."
         )
-    return text, MahjongView(board, removed, selected, state, hint)
+    return text, MahjongView(board, removed, selected, state, hint, matched)
 
 
 class MahjongTileButton(discord.ui.Button):
-    def __init__(self, index, board, removed, selected, state, hint):
+    def __init__(self, index, board, removed, selected, state, hint, matched=()):
         gone = bool(removed >> index & 1)
         free = not gone and mahjong_is_free(removed, index)
         playing = state == MJ_PLAYING
-        if gone:
+        if index in matched:
+            style, label = discord.ButtonStyle.success, config.MAHJONG_TILES[int(board[index])]
+            gone = True  # disabled while the match is shown
+        elif gone:
             style, label = discord.ButtonStyle.secondary, "\u200b"
         else:
             label = config.MAHJONG_TILES[int(board[index])]
@@ -403,9 +406,13 @@ class MahjongTileButton(discord.ui.Button):
         self.index = index
 
     async def callback(self, interaction: discord.Interaction):
-        await _mahjong_update(
-            interaction, lambda *g: mahjong_click(*g, self.index)
-        )
+        prev = []
+
+        def click(*g):
+            prev.append(g[2])
+            return mahjong_click(*g, self.index)
+
+        await _mahjong_update(interaction, click, clicked=(self.index, prev))
 
 
 class MahjongControlButton(discord.ui.Button):
@@ -432,11 +439,11 @@ class MahjongControlButton(discord.ui.Button):
 class MahjongView(discord.ui.View):
     """4x4 grid of tiles plus a row of controls. Persistent: state lives in the database."""
 
-    def __init__(self, board=None, removed=0, selected=-1, state=MJ_PLAYING, hint=()):
+    def __init__(self, board=None, removed=0, selected=-1, state=MJ_PLAYING, hint=(), matched=()):
         super().__init__(timeout=None)
         board = board or "0" * config.MAHJONG_SIZE
         for i in range(config.MAHJONG_SIZE):
-            self.add_item(MahjongTileButton(i, board, removed, selected, state, hint))
+            self.add_item(MahjongTileButton(i, board, removed, selected, state, hint, matched))
         over = state in (MJ_WON, MJ_QUIT)
         self.add_item(
             MahjongControlButton(
@@ -453,7 +460,9 @@ class MahjongView(discord.ui.View):
         )
 
 
-async def _mahjong_update(interaction: discord.Interaction, fn, hint: bool = False):
+async def _mahjong_update(
+    interaction: discord.Interaction, fn, hint: bool = False, clicked=None
+):
     """Run `fn` on the game stored for this message and redraw it."""
     db = interaction.client.db
     result = await asyncio.to_thread(
@@ -475,6 +484,17 @@ async def _mahjong_update(interaction: discord.Interaction, fn, hint: bool = Fal
     content, view = _render_mahjong(
         board, removed, selected, state, hint=pair or (), paid_now=paid_now
     )
+    # A correct second pick: flash both tiles green before they disappear.
+    if clicked and clicked[1] and clicked[1][-1] != -1 and removed >> clicked[0] & 1:
+        a, b = clicked[0], clicked[1][-1]
+        before = removed & ~(1 << a | 1 << b)
+        flash_text, flash_view = _render_mahjong(
+            board, before, -1, MJ_PLAYING, matched=(a, b)
+        )
+        await interaction.response.edit_message(content=flash_text, view=flash_view)
+        await asyncio.sleep(config.MAHJONG_MATCH_DELAY)
+        await interaction.edit_original_response(content=content, view=view)
+        return
     await interaction.response.edit_message(content=content, view=view)
 
 
