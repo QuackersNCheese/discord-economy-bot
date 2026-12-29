@@ -1,6 +1,7 @@
 """Mini-games that earn coins. No betting."""
 
 import asyncio
+import itertools
 import random
 
 import discord
@@ -239,6 +240,264 @@ class BubbleView(discord.ui.View):
             self.add_item(BubbleButton(i, popped=bool(popped >> i & 1)))
 
 
+# ---------- mahjong solitaire ----------
+# A game is (board, removed, selected, state):
+#   board    str of 16 digits, the pair type (0-7) of each cell, row by row
+#   removed  16-bit mask, bit i = cell i has been cleared
+#   selected index of the selected cell, or -1
+#   state    MJ_PLAYING, MJ_WON, MJ_QUIT or MJ_STUCK
+MJ_PLAYING, MJ_WON, MJ_QUIT, MJ_STUCK = 0, 1, 2, 3
+MJ_FULL = (1 << config.MAHJONG_SIZE) - 1
+
+
+def mahjong_is_free(removed: int, i: int) -> bool:
+    """A tile is free if its left or right side is open (board edge or cleared cell)."""
+    cols = config.MAHJONG_COLUMNS
+    col = i % cols
+    if col == 0 or col == cols - 1:
+        return True
+    return bool(removed >> (i - 1) & 1) or bool(removed >> (i + 1) & 1)
+
+
+def mahjong_pairs(board: str, removed: int) -> list[tuple[int, int]]:
+    """All pairs of free, matching, uncleared tiles."""
+    free = [
+        i
+        for i in range(config.MAHJONG_SIZE)
+        if not removed >> i & 1 and mahjong_is_free(removed, i)
+    ]
+    return [(a, b) for a, b in itertools.combinations(free, 2) if board[a] == board[b]]
+
+
+def mahjong_is_stuck(board: str, removed: int) -> bool:
+    return removed != MJ_FULL and not mahjong_pairs(board, removed)
+
+
+def mahjong_pick_hint(board: str, removed: int) -> tuple[int, int] | None:
+    """The removable pair that uncovers the most tiles, or None if there is none."""
+
+    def uncovered(pair):
+        after = removed | 1 << pair[0] | 1 << pair[1]
+        return sum(
+            1
+            for i in range(config.MAHJONG_SIZE)
+            if not after >> i & 1
+            and mahjong_is_free(after, i)
+            and not mahjong_is_free(removed, i)
+        )
+
+    pairs = mahjong_pairs(board, removed)
+    return max(pairs, key=uncovered) if pairs else None
+
+
+def mahjong_click(board, removed, selected, state, i):
+    """Apply a click on cell `i`. Return the new game, or None if the click does nothing."""
+    if state != MJ_PLAYING or not 0 <= i < config.MAHJONG_SIZE:
+        return None
+    if removed >> i & 1 or not mahjong_is_free(removed, i):
+        return None
+    if selected == -1:
+        return board, removed, i, state
+    if selected == i:
+        return board, removed, -1, state
+    if board[selected] != board[i]:
+        return board, removed, -1, state  # mismatch: deselect both
+    removed |= 1 << selected | 1 << i
+    if removed == MJ_FULL:
+        state = MJ_WON
+    elif mahjong_is_stuck(board, removed):
+        state = MJ_STUCK
+    return board, removed, -1, state
+
+
+def mahjong_quit(board, removed, selected, state):
+    if state not in (MJ_PLAYING, MJ_STUCK):
+        return None
+    return board, removed, -1, MJ_QUIT
+
+
+def mahjong_restart(new_board: str):
+    """Return a fn for `update_mahjong` that swaps in `new_board` (no reward)."""
+
+    def fn(board, removed, selected, state):
+        if state not in (MJ_PLAYING, MJ_STUCK):
+            return None
+        return new_board, 0, -1, MJ_PLAYING
+
+    return fn
+
+
+def generate_board(rng=random) -> str:
+    """Build a solvable board by placing pairs in reverse removal order.
+
+    Each pair goes into two empty cells that are both free once everything placed
+    so far (which is removed later) plus the pair itself is on the board. Playing the
+    placements backwards is therefore a winning line.
+    """
+    size = config.MAHJONG_SIZE
+    while True:
+        cells = [""] * size
+        placed = 0
+        types = list(range(size // 2))
+        rng.shuffle(types)
+        for t in types:
+            empties = [i for i in range(size) if not placed >> i & 1]
+            options = []
+            for a, b in itertools.combinations(empties, 2):
+                cleared = MJ_FULL & ~(placed | 1 << a | 1 << b)
+                if mahjong_is_free(cleared, a) and mahjong_is_free(cleared, b):
+                    options.append((a, b))
+            if not options:
+                break  # dead end, start over
+            a, b = rng.choice(options)
+            cells[a] = cells[b] = str(t)
+            placed |= 1 << a | 1 << b
+        else:
+            return "".join(cells)
+
+
+def _render_mahjong(board, removed, selected, state, hint=(), paid_now=True, matched=()):
+    """Build (content, view) for a game."""
+    if state == MJ_WON:
+        text = (
+            f"🎉 Board cleared! You earned {fmt(config.MAHJONG_REWARD)}."
+            if paid_now
+            else "✅ This game was already paid out."
+        )
+    elif state == MJ_QUIT:
+        text = "👋 Game over. No reward."
+    elif state == MJ_STUCK:
+        text = "😵 No matching free tiles left. Press **Restart** for a new board."
+    else:
+        text = (
+            "🀄 **Mahjong**: clear all 8 pairs. Pick two matching tiles that are free "
+            f"(left or right side open) to win {fmt(config.MAHJONG_REWARD)}."
+        )
+    return text, MahjongView(board, removed, selected, state, hint, matched)
+
+
+class MahjongTileButton(discord.ui.Button):
+    def __init__(self, index, board, removed, selected, state, hint, matched=()):
+        gone = bool(removed >> index & 1)
+        free = not gone and mahjong_is_free(removed, index)
+        playing = state == MJ_PLAYING
+        if index in matched:
+            style, label = discord.ButtonStyle.success, config.MAHJONG_TILES[int(board[index])]
+            gone = True  # disabled while the match is shown
+        elif gone:
+            style, label = discord.ButtonStyle.secondary, "\u200b"
+        else:
+            label = config.MAHJONG_TILES[int(board[index])]
+            if index == selected:
+                style = discord.ButtonStyle.success
+            elif index in hint:
+                style = discord.ButtonStyle.danger
+            elif free:
+                style = discord.ButtonStyle.primary
+            else:
+                style = discord.ButtonStyle.secondary
+        super().__init__(
+            label=label,
+            style=style,
+            disabled=gone or not free or not playing,
+            custom_id=f"mahjong:{index}",
+            row=index // config.MAHJONG_COLUMNS,
+        )
+        self.index = index
+
+    async def callback(self, interaction: discord.Interaction):
+        prev = []
+
+        def click(*g):
+            prev.append(g[2])
+            return mahjong_click(*g, self.index)
+
+        await _mahjong_update(interaction, click, clicked=(self.index, prev))
+
+
+class MahjongControlButton(discord.ui.Button):
+    def __init__(self, action, label, emoji, style, disabled):
+        super().__init__(
+            label=label,
+            emoji=emoji,
+            style=style,
+            disabled=disabled,
+            custom_id=f"mahjong:{action}",
+            row=4,
+        )
+        self.action = action
+
+    async def callback(self, interaction: discord.Interaction):
+        if self.action == "restart":
+            await _mahjong_update(interaction, mahjong_restart(generate_board()))
+        elif self.action == "quit":
+            await _mahjong_update(interaction, mahjong_quit)
+        else:  # hint: changes nothing in the database, just highlights a pair
+            await _mahjong_update(interaction, lambda *g: None, hint=True)
+
+
+class MahjongView(discord.ui.View):
+    """4x4 grid of tiles plus a row of controls. Persistent: state lives in the database."""
+
+    def __init__(self, board=None, removed=0, selected=-1, state=MJ_PLAYING, hint=(), matched=()):
+        super().__init__(timeout=None)
+        board = board or "0" * config.MAHJONG_SIZE
+        for i in range(config.MAHJONG_SIZE):
+            self.add_item(MahjongTileButton(i, board, removed, selected, state, hint, matched))
+        over = state in (MJ_WON, MJ_QUIT)
+        self.add_item(
+            MahjongControlButton(
+                "hint", "Hint", "💡", discord.ButtonStyle.secondary, state != MJ_PLAYING
+            )
+        )
+        self.add_item(
+            MahjongControlButton(
+                "restart", "Restart", "🔄", discord.ButtonStyle.secondary, over
+            )
+        )
+        self.add_item(
+            MahjongControlButton("quit", "Quit", "🚪", discord.ButtonStyle.danger, over)
+        )
+
+
+async def _mahjong_update(
+    interaction: discord.Interaction, fn, hint: bool = False, clicked=None
+):
+    """Run `fn` on the game stored for this message and redraw it."""
+    db = interaction.client.db
+    result = await asyncio.to_thread(
+        db.update_mahjong, interaction.message.id, interaction.user.id, fn
+    )
+    if result is None:
+        await interaction.response.send_message(
+            "This isn't your mahjong game! Run `/mahjong` to get your own.",
+            ephemeral=True,
+        )
+        return
+    (board, removed, selected, state), paid_now = result
+    pair = mahjong_pick_hint(board, removed) if hint and state == MJ_PLAYING else None
+    if hint and pair is None:
+        await interaction.response.send_message(
+            "No removable pair right now.", ephemeral=True
+        )
+        return
+    content, view = _render_mahjong(
+        board, removed, selected, state, hint=pair or (), paid_now=paid_now
+    )
+    # A correct second pick: flash both tiles green before they disappear.
+    if clicked and clicked[1] and clicked[1][-1] != -1 and removed >> clicked[0] & 1:
+        a, b = clicked[0], clicked[1][-1]
+        before = removed & ~(1 << a | 1 << b)
+        flash_text, flash_view = _render_mahjong(
+            board, before, -1, MJ_PLAYING, matched=(a, b)
+        )
+        await interaction.response.edit_message(content=flash_text, view=flash_view)
+        await asyncio.sleep(config.MAHJONG_MATCH_DELAY)
+        await interaction.edit_original_response(content=content, view=view)
+        return
+    await interaction.response.edit_message(content=content, view=view)
+
+
 class Games(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -248,6 +507,7 @@ class Games(commands.Cog):
     async def cog_load(self):
         # Register the persistent view so buttons keep working after a restart.
         self.bot.add_view(BubbleView())
+        self.bot.add_view(MahjongView())
 
     def _next_question(self, user_id: int) -> tuple[str, str, list[str]]:
         pool = self._user_pools.get(user_id)
@@ -310,6 +570,24 @@ class Games(commands.Cog):
         await asyncio.to_thread(
             self.db.create_bubblewrap, message.id, interaction.user.id
         )
+
+    @app_commands.command(
+        description="Clear a 4x4 board of Mahjong tiles by matching pairs to win coins."
+    )
+    async def mahjong(self, interaction: discord.Interaction):
+        if await check_cooldown(
+            self.db, interaction, "mahjong", config.MAHJONG_COOLDOWN
+        ):
+            return
+        board = generate_board()
+        content, view = _render_mahjong(board, 0, -1, MJ_PLAYING)
+        await interaction.response.send_message(content, view=view)
+        message = await interaction.original_response()
+        await asyncio.to_thread(
+            self.db.create_mahjong, message.id, interaction.user.id, board
+        )
+        # Only start the cooldown once the board was actually delivered
+        await asyncio.to_thread(self.db.set_cooldown, interaction.user.id, "mahjong")
 
 
 # TODO: /rps <rock|paper|scissors>     - beat the bot for RPS_REWARD
