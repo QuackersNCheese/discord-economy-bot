@@ -67,7 +67,8 @@ CREATE TABLE IF NOT EXISTS mahjong (
 CREATE TABLE IF NOT EXISTS stats (
     user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
     name    TEXT    NOT NULL,   -- "fish", "work", "daily", "interest", "trivia" (count = answered) or "trivia_correct",
-                                -- "mahjong" (count = games started) or "mahjong_won"
+                                -- "mahjong" (count = games started) or "mahjong_won",
+                                -- "bubblewrap" (count = sheets paid)
     count   INTEGER NOT NULL DEFAULT 0,
     total   INTEGER NOT NULL DEFAULT 0,
     biggest INTEGER NOT NULL DEFAULT 0,
@@ -489,6 +490,7 @@ class Database:
                 )
                 if cur.rowcount:
                     self.add_wallet(user_id, BUBBLEWRAP_REWARD)
+                    self.record_stat(user_id, "bubblewrap", BUBBLEWRAP_REWARD)
                     completed = True
             return popped, completed
 
