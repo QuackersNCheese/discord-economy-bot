@@ -477,12 +477,12 @@
     ]
   },
   {
-    "question": "What should be returned if the root node itself is None in this check?",
-    "correct": "False",
+    "question": "What does git init do?",
+    "correct": "It creates a new Git repository in the current directory",
     "wrong": [
-      "True",
-      "None",
-      "Error"
+      "It permanently saves all current files",
+      "It downloads an existing repository",
+      "It deletes the repository's history"
     ]
   },
   {
@@ -504,12 +504,12 @@
     ]
   },
   {
-    "question": "What category of difficulty is assigned to this basic tree problem?",
-    "correct": "Easy",
+    "question": "Where does Git store a repository's history and metadata?",
+    "correct": "The hidden .git directory",
     "wrong": [
-      "Hard",
-      "Medium",
-      "Expert"
+      "The system's temporary directory",
+      "The parent directory",
+      "The README.md file"
     ]
   },
   {
@@ -5058,12 +5058,12 @@
     ]
   },
   {
-    "question": "What common mistake happens when returning the best book in this problem?",
-    "correct": "Returning just the rating",
+    "question": "Which command shows the current state of tracked and untracked files?",
+    "correct": "git status",
     "wrong": [
-      "Returning the index",
-      "Returning a boolean",
-      "Returning nothing"
+      "git version",
+      "git init",
+      "git help"
     ]
   },
   {
@@ -5238,12 +5238,12 @@
     ]
   },
   {
-    "question": "What should be returned if the input prices list is empty?",
-    "correct": "0",
+    "question": "What is a primary benefit of using a version control system like Git?",
+    "correct": "It records changes over time so earlier versions can be reviewed or restored",
     "wrong": [
-      "None",
-      "-1",
-      "float('inf')"
+      "It replaces the need to save files locally",
+      "It prevents more than one person from editing a project",
+      "It automatically fixes bugs in every saved file"
     ]
   },
   {
@@ -5283,12 +5283,12 @@
     ]
   },
   {
-    "question": "What data structure type is primarily processed in this algorithm?",
-    "correct": "Array",
+    "question": "Which command usually fetches from the remote and then updates your current branch in one step?",
+    "correct": "git pull",
     "wrong": [
-      "Linked List",
-      "Graph",
-      "Binary Tree"
+      "git remote add origin",
+      "git push",
+      "git fetch"
     ]
   },
   {
@@ -47637,39 +47637,39 @@
     ]
   },
   {
-    "question": "What parameters are required to instantiate a Player object in the guide?",
-    "correct": "Character name and kart model",
+    "question": "Which statement about git fetch and git pull is correct?",
+    "correct": "git fetch downloads remote updates, but git pull also updates your current branch",
     "wrong": [
-      "ID and score",
-      "Speed and acceleration",
-      "Level and health"
+      "git pull only checks status, while git fetch creates a commit",
+      "git fetch deletes local branches, while git pull restores them",
+      "git fetch and git pull always do exactly the same thing"
     ]
   },
   {
-    "question": "What is the variable name used to store the new Player instance?",
-    "correct": "player_one",
+    "question": "You are on main and want to continue work on an existing branch named feature-login.",
+    "correct": "Switch to feature-login",
     "wrong": [
-      "player1",
-      "yoshi_kart",
-      "new_player"
+      "Run git init again",
+      "Merge feature-login into main immediately",
+      "Delete main"
     ]
   },
   {
-    "question": "Which character name is used to instantiate the Player object in the example?",
-    "correct": "Yoshi",
+    "question": "If git status shows a file under Changes not staged for commit, what does that mean?",
+    "correct": "Changes are modified, but not staged",
     "wrong": [
-      "Mario",
-      "Luigi",
-      "Peach"
+      "The file is untracked and ignored",
+      "The branch has been deleted",
+      "Changes are already committed"
     ]
   },
   {
-    "question": "What kart model is assigned to the Player object in the example code?",
-    "correct": "Super Blooper",
+    "question": "Which best describes what git add and git commit do in a normal workflow?",
+    "correct": "git add stages the file, and git commit saves the staged snapshot",
     "wrong": [
-      "Standard Kart",
-      "Pipe Frame",
-      "Mach 8"
+      "git add pushes to the remote, and git commit pulls changes",
+      "git add deletes the file, and git commit restores it",
+      "git add creates a new branch, and git commit switches to it"
     ]
   },
   {
@@ -47691,12 +47691,12 @@
     ]
   },
   {
-    "question": "What programming language is used for the implementation example?",
-    "correct": "Python",
+    "question": "Which Git configuration keys set the default author identity for new commits?",
+    "correct": "user.name and user.email",
     "wrong": [
-      "Java",
-      "C++",
-      "JavaScript"
+      "commit.user and commit.address",
+      "branch.name and branch.email",
+      "author.name and author.email"
     ]
   },
   {

@@ -251,7 +251,7 @@ class Database:
             )
             return True
 
-    def leaderboard(self, limit: int = 10) -> list[tuple[int, int, int]]:
+    def leaderboard(self, limit: int = 15) -> list[tuple[int, int, int]]:
         """Return [(user_id, net_worth, trophies), ...] ranked by net worth + a huge bonus per trophy."""
         # Rank by net_worth + (trophies * 100,000,000), keeping actual net_worth intact for display.
         with self._lock:
