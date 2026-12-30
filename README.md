@@ -29,7 +29,7 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 | `/pay <member> <amount>` | Send coins to someone |
 | `/deposit <amount>` | Move coins into the bank to earn interest: a number, `half` or `all` |
 | `/withdraw <amount>` | Move coins back to your wallet |
-| `/leaderboard` | Top 10 richest players |
+| `/leaderboard` | Richest players, 10 per page with `<` `>` buttons |
 
 ### Games
 

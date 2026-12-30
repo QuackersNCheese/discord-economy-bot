@@ -21,6 +21,80 @@ from utils import (
 FISH_TEXT_PATTERN = re.compile(r"<><(?:\s+<@!?(\d+)>)?")
 BOT_FISH_REFUSAL = "🎣 You can't fish for a bot!"
 
+LEADERBOARD_PAGE_SIZE = 10
+
+
+async def build_leaderboard_embed(db, server_name: str, page: int):
+    """Build one leaderboard page. Returns (embed, total_pages)."""
+    total = await asyncio.to_thread(db.leaderboard_count)
+    total_pages = max(1, -(-total // LEADERBOARD_PAGE_SIZE))
+    page = min(max(page, 0), total_pages - 1)
+    rows = await asyncio.to_thread(
+        db.leaderboard, LEADERBOARD_PAGE_SIZE, page * LEADERBOARD_PAGE_SIZE
+    )
+    embed = discord.Embed(
+        title=f"💰 {server_name}Leaderboard", color=discord.Color.gold()
+    )
+    medals = ["🥇", "🥈", "🥉"]
+    lines: list[str] = []
+    for i, (user_id, net_worth, trophies) in enumerate(rows):
+        rank = page * LEADERBOARD_PAGE_SIZE + i + 1
+        prefix = medals[rank - 1] if rank <= len(medals) else f"`# {rank:>2}`"
+        trophy_text = f" 🏆 x{trophies}" if trophies > 0 else ""
+        # Mentions resolve in descriptions; users who left stay as <@id>.
+        lines.append(
+            f"{prefix} <@{user_id}> — **{fmt(net_worth)}**{trophy_text}"
+        )
+    embed = discord.Embed(
+        title=f"💰 {server_name}Leaderboard",
+        description="\n".join(lines) if lines else "No entries yet.",
+        color=discord.Color.gold(),
+    )
+    embed.set_footer(text=f"Page {page + 1} of {total_pages}")
+    return embed, total_pages
+
+
+class LeaderboardView(discord.ui.View):
+    def __init__(self, db, server_name: str, total_pages: int, timeout: float = 120):
+        super().__init__(timeout=timeout)
+        self.db = db
+        self.server_name = server_name
+        self.total_pages = total_pages
+        self.page = 0
+        self.message: discord.Message | None = None
+        self._sync_buttons()
+
+    def _sync_buttons(self):
+        self.prev_button.disabled = self.page <= 0
+        self.next_button.disabled = self.page >= self.total_pages - 1
+
+    async def _show(self, interaction: discord.Interaction, page: int):
+        self.page = page
+        embed, self.total_pages = await build_leaderboard_embed(
+            self.db, self.server_name, page
+        )
+        self._sync_buttons()
+        await interaction.response.edit_message(
+            embed=embed, view=self, allowed_mentions=discord.AllowedMentions.none()
+        )
+
+    @discord.ui.button(label="<", style=discord.ButtonStyle.secondary)
+    async def prev_button(self, interaction: discord.Interaction, button):
+        await self._show(interaction, self.page - 1)
+
+    @discord.ui.button(label=">", style=discord.ButtonStyle.secondary)
+    async def next_button(self, interaction: discord.Interaction, button):
+        await self._show(interaction, self.page + 1)
+
+    async def on_timeout(self):
+        for child in self.children:
+            child.disabled = True
+        if self.message is not None:
+            try:
+                await self.message.edit(view=self)
+            except discord.HTTPException:
+                pass
+
 
 class Economy(commands.Cog):
     def __init__(self, bot: commands.Bot):
@@ -192,30 +266,24 @@ class Economy(commands.Cog):
                 f"🏦 Withdrew {fmt(parsed_amount)} from your bank.", ephemeral=True
             )
 
-    # /leaderboard - top 10 by net worth
-    @app_commands.command(description="See the top 10 richest members.")
+    # /leaderboard - richest members, 10 per page
+    @app_commands.command(description="See the richest members, 10 per page.")
     async def leaderboard(self, interaction: discord.Interaction):
         await interaction.response.defer(thinking=True)
-        leaderboard = await asyncio.to_thread(self.db.leaderboard)
         server_name = f"{interaction.guild.name} " if interaction.guild else ""
-        embed = discord.Embed(
-            title=f"💰 {server_name}Leaderboard", color=discord.Color.gold()
+        embed, total_pages = await build_leaderboard_embed(self.db, server_name, 0)
+        if total_pages <= 1:
+            await interaction.followup.send(
+                embed=embed, allowed_mentions=discord.AllowedMentions.none()
+            )
+            return
+        view = LeaderboardView(self.db, server_name, total_pages)
+        view.message = await interaction.followup.send(
+            embed=embed,
+            view=view,
+            allowed_mentions=discord.AllowedMentions.none(),
+            wait=True,
         )
-        medals = ["🥇", "🥈", "🥉"]
-        for i, (user_id, net_worth, trophies) in enumerate(leaderboard):
-            rank = i + 1
-            prefix = medals[i] if i < len(medals) else f"`{rank:>2}`"
-            user = self.bot.get_user(user_id) or await self.bot.fetch_user(
-                user_id
-            )
-            trophy_text = f" | 🏆 x{trophies}" if trophies > 0 else ""
-            embed.add_field(
-                name=f"{prefix} {user.name}",
-                value=f"Net worth: {fmt(net_worth)}{trophy_text}",
-                inline=False,
-            )
-        await interaction.followup.send(embed=embed)
-        
 
     # /fish
     @app_commands.command(
