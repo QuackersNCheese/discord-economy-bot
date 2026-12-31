@@ -263,7 +263,7 @@ class Database:
             )
             return True
 
-    def leaderboard(self, limit: int = 15) -> list[tuple[int, int, int]]:
+    def leaderboard(self, limit: int = 10, offset: int = 0) -> list[tuple[int, int, int]]:
         """Return [(user_id, net_worth, trophies), ...] ranked by net worth + a huge bonus per trophy."""
         # Rank by net_worth + (trophies * 100,000,000), keeping actual net_worth intact for display.
         with self._lock:
@@ -274,12 +274,17 @@ class Database:
                        COALESCE(i.count, 0) AS trophies
                 FROM users u
                 LEFT JOIN inventory i ON i.user_id = u.user_id AND i.item = 'trophy'
-                ORDER BY net_worth + trophies * 100000000 DESC
-                LIMIT ?
+                ORDER BY net_worth + trophies * 100000000 DESC, u.user_id
+                LIMIT ? OFFSET ?
                 """,
-                (limit,),
+                (limit, offset),
             ).fetchall()
         return [(r[0], r[1], r[2]) for r in rows]
+
+    def leaderboard_count(self) -> int:
+        """Number of players on the leaderboard."""
+        with self._lock:
+            return self._conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
 
     # ---------- cooldowns ----------
 
