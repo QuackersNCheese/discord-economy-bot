@@ -297,10 +297,12 @@ class Economy(commands.Cog):
             return
 
         user_id = message.author.id
-        fish_left, work_left, daily_left = await asyncio.gather(
+        fish_left, work_left, daily_left, trivia_left, mahjong_left = await asyncio.gather(
             asyncio.to_thread(self.db.cooldown_remaining, user_id, "fish", config.FISH_COOLDOWN),
             asyncio.to_thread(self.db.cooldown_remaining, user_id, "work", config.WORK_COOLDOWN),
             asyncio.to_thread(self.db.cooldown_remaining, user_id, "daily", config.DAILY_COOLDOWN),
+            asyncio.to_thread(self.db.cooldown_remaining, user_id, "trivia", config.TRIVIA_COOLDOWN),
+            asyncio.to_thread(self.db.cooldown_remaining, user_id, "mahjong", config.MAHJONG_COOLDOWN),
         )
 
         if await self._best_rod(user_id) is None:
@@ -321,9 +323,22 @@ class Economy(commands.Cog):
             else "✨ Good news! You can use daily now!"
         )
 
+        trivia_line = (
+            cooldown_message("trivia", trivia_left)
+            if trivia_left > 0
+            else "✨ Good news! You can play trivia right now!"
+        )
+        mahjong_line = (
+            cooldown_message("mahjong", mahjong_left)
+            if mahjong_left > 0
+            else "✨ Good news! You can play mahjong right now!"
+        )
+
         embed = discord.Embed(
             color=discord.Color.gold(),
-            description="\n".join((fish_line, work_line, daily_line)),
+            description="\n".join(
+                (fish_line, work_line, daily_line, trivia_line, mahjong_line)
+            ),
         )
         await message.reply(
             embed=embed,
@@ -349,6 +364,7 @@ class Economy(commands.Cog):
         correct, trivia_total, _ = stats.get("trivia_correct", (0, 0, 0))
         played, _, _ = stats.get("mahjong", (0, 0, 0))
         mj_won, mj_total, _ = stats.get("mahjong_won", (0, 0, 0))
+        bw_done, bw_total, _ = stats.get("bubblewrap", (0, 0, 0))
         mj_rate = mj_won / played * 100 if played else 0
         accuracy = correct / answered * 100 if answered else 0
 
@@ -395,6 +411,14 @@ class Economy(commands.Cog):
             value=(
                 f"Won: **{mj_won:,}** / **{played:,}** played ({mj_rate:.1f}%)\n"
                 f"Total earned: {fmt(mj_total)}"
+            ),
+            inline=False,
+        )
+        embed.add_field(
+            name="🫧 Bubble Wrap",
+            value=(
+                f"Sheets completed: **{bw_done:,}**\n"
+                f"Total earned: {fmt(bw_total)}"
             ),
             inline=False,
         )
