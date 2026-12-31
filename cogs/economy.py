@@ -39,7 +39,7 @@ async def build_leaderboard_embed(db, server_name: str, page: int):
     lines: list[str] = []
     for i, (user_id, net_worth, trophies) in enumerate(rows):
         rank = page * LEADERBOARD_PAGE_SIZE + i + 1
-        prefix = medals[rank - 1] if rank <= len(medals) else f"`# {rank:>2}`"
+        prefix = medals[rank - 1] if rank <= len(medals) else f"`#{rank:>2}`"
         trophy_text = f" 🏆 x{trophies}" if trophies > 0 else ""
         # Mentions resolve in descriptions; users who left stay as <@id>.
         lines.append(

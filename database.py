@@ -308,6 +308,13 @@ class Database:
                 (user_id, name, time.time()),
             )
 
+    def clear_cooldown(self, user_id: int, name: str) -> None:
+        with self._tx() as conn:
+            conn.execute(
+                "DELETE FROM cooldowns WHERE user_id = ? AND name = ?",
+                (user_id, name),
+            )
+
     def try_start_cooldown(self, user_id: int, name: str, seconds: int) -> float:
         """Start the cooldown if `name` is ready. Return 0 if started, else seconds left.
 

@@ -8,7 +8,7 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 
 - 💰 **Wallet and bank:** money in the bank earns interest every day
 - 📅 **Earning:** daily rewards, hourly jobs and fishing, each with its own cooldown
-- 🧠 **Mini-games:** trivia, bubble wrap and mahjong solitaire with clickable buttons. You earn coins for playing.
+- 🧠 **Mini-games:** trivia, bubble wrap and Shisen-Sho style mahjong with clickable buttons. You earn coins for playing.
 - 🛒 **Shop and inventory:** items that actually do things (fishing rods unlock `/fish`, while a laptop and professional advantages boost `/work` and `/daily`, and the trophy boosts everything)
 - 🏆 **Leaderboard** by net worth and trophy ownership
 - ⚙️ **Everything tunable** from one `config.py` file
@@ -37,7 +37,7 @@ Built live in a 2 hour Discord bot [workshop stream](https://www.youtube.com/wat
 |---------|--------------|
 | `/trivia` | Answer a multiple-choice question with buttons to win 100 coins |
 | `/bubblewrap` | Pop all 9 bubbles on a 3x3 sheet to win 100 coins |
-| `/mahjong` | Clear a 4x4 board of Mahjong tiles by matching free pairs to win 250 coins (2 minute cooldown) |
+| `/mahjong` | Clear a 4x4 board of Mahjong tiles by connecting matching pairs with a Shisen-Sho path (max 2 turns) to win 250 coins (2 minute cooldown) |
 
 ### Shop
 

@@ -95,6 +95,7 @@ MAHJONG_COOLDOWN = 2 * 60
 MAHJONG_MATCH_DELAY = 0.3  # seconds the matched pair stays green
 MAHJONG_COLUMNS = 4
 MAHJONG_SIZE = 16
+MAHJONG_MAX_TURNS = 2  # Shisen-Sho: a path may turn at most this many times
 MAHJONG_TILES = ["🀄", "🌸", "🎋", "🐉", "🪷", "🏮", "🌙", "🪭"]  # one per pair
 TRIVIA_COOLDOWN = 2 * 60
 TRIVIA_TIMEOUT = 20  # seconds to answer
