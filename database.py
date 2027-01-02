@@ -58,8 +58,8 @@ CREATE TABLE IF NOT EXISTS bubblewrap (
 CREATE TABLE IF NOT EXISTS mahjong (
     message_id INTEGER PRIMARY KEY,   -- the message the board was sent in
     user_id    INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-    board      TEXT    NOT NULL,      -- 16 digits, the pair type (0-7) of each cell
-    removed    INTEGER NOT NULL DEFAULT 0,   -- 16-bit mask, bit i = cell i cleared
+    board      TEXT    NOT NULL,      -- MAHJONG_SIZE digits, the pair type (0-9) of each cell
+    removed    INTEGER NOT NULL DEFAULT 0,   -- bit mask, bit i = cell i cleared
     selected   INTEGER NOT NULL DEFAULT -1,  -- selected cell, or -1
     state      INTEGER NOT NULL DEFAULT 0,   -- 0 playing, 1 won, 2 quit, 3 stuck
     paid       INTEGER NOT NULL DEFAULT 0 CHECK (paid IN (0, 1))
@@ -306,6 +306,13 @@ class Database:
                 "INSERT INTO cooldowns (user_id, name, last_used) VALUES (?, ?, ?) "
                 "ON CONFLICT (user_id, name) DO UPDATE SET last_used = excluded.last_used",
                 (user_id, name, time.time()),
+            )
+
+    def clear_cooldown(self, user_id: int, name: str) -> None:
+        with self._tx() as conn:
+            conn.execute(
+                "DELETE FROM cooldowns WHERE user_id = ? AND name = ?",
+                (user_id, name),
             )
 
     def try_start_cooldown(self, user_id: int, name: str, seconds: int) -> float:

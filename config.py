@@ -89,13 +89,14 @@ TRIVIA_REWARD = 200
 BUBBLEWRAP_REWARD = 10
 BUBBLEWRAP_SIZE = 9
 
-# Mahjong solitaire: a 4x4 board of 8 matching pairs, clearing it pays once
+# Mahjong solitaire: a 5x4 board of 10 matching pairs, clearing it pays once
 MAHJONG_REWARD = 250
 MAHJONG_COOLDOWN = 2 * 60
 MAHJONG_MATCH_DELAY = 0.3  # seconds the matched pair stays green
-MAHJONG_COLUMNS = 4
-MAHJONG_SIZE = 16
-MAHJONG_TILES = ["🀄", "🌸", "🎋", "🐉", "🪷", "🏮", "🌙", "🪭"]  # one per pair
+MAHJONG_COLUMNS = 5  # 5 columns x 4 rows; the controls take the 5th row of buttons
+MAHJONG_SIZE = 20
+MAHJONG_MAX_TURNS = 2  # Shisen-Sho: a path may turn at most this many times
+MAHJONG_TILES = ["🀄", "🌸", "🎋", "🐉", "🪷", "🏮", "🌙", "🪭", "🍀", "🎴"]  # one per pair
 TRIVIA_COOLDOWN = 2 * 60
 TRIVIA_TIMEOUT = 20  # seconds to answer
 TRIVIA_WARN_YELLOW = 8  # seconds left when the embed bar turns yellow
